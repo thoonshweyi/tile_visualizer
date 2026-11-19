@@ -4,7 +4,7 @@ import ActivityButton from './ActivityButton'
 import Brand from './Brand'
 import CompareSlider from './CompareSlider'
 import { DEFAULT_GROUT_SETTING, DEFAULT_TEXTURE_ADJUSTMENT, SURFACE_TYPES } from './flowData'
-import { colorizeMask, distance, getOpenCv, loadImage, normalizeAreaName, orderPoints } from './flowUtils'
+import { blendTextureWithRoomLighting, colorizeMask, distance, getOpenCv, loadImage, normalizeAreaName, orderPoints } from './flowUtils'
 import Icon from './Icon'
 import GroutSettingsModal from './GroutSettingsModal'
 import PointsPanel from './PointsPanel'
@@ -308,6 +308,20 @@ export default function Workspace({ room, onChangeRoom }) {
     )))
   }
 
+  const reorderArea = (sourceAreaId, targetAreaId, position = 'before') => {
+    if (!sourceAreaId || !targetAreaId || sourceAreaId === targetAreaId) return
+    setAreas((current) => {
+      const sourceArea = current.find((area) => area.id === sourceAreaId)
+      if (!sourceArea || !current.some((area) => area.id === targetAreaId)) return current
+
+      const reordered = current.filter((area) => area.id !== sourceAreaId)
+      const targetIndex = reordered.findIndex((area) => area.id === targetAreaId)
+      const insertIndex = targetIndex + (position === 'after' ? 1 : 0)
+      reordered.splice(insertIndex, 0, sourceArea)
+      return reordered
+    })
+  }
+
   const startAddingArea = () => {
     if (areas.length >= 6) return
     clearWorkingCanvas()
@@ -552,25 +566,8 @@ export default function Workspace({ room, onChangeRoom }) {
       )
       cv.imshow(canvas, warpedMat)
 
-      const maskCanvas = document.createElement('canvas')
-      maskCanvas.width = width
-      maskCanvas.height = height
-      const maskContext = maskCanvas.getContext('2d', { willReadFrequently: true })
-      maskContext.drawImage(maskImage, 0, 0, width, height)
-      const maskPixels = maskContext.getImageData(0, 0, width, height)
-      for (let index = 0; index < maskPixels.data.length; index += 4) {
-        const isInsideMask = maskPixels.data[index] > 127
-        maskPixels.data[index] = 255
-        maskPixels.data[index + 1] = 255
-        maskPixels.data[index + 2] = 255
-        maskPixels.data[index + 3] = isInsideMask ? 255 : 0
-      }
-      maskContext.putImageData(maskPixels, 0, 0)
-
+      blendTextureWithRoomLighting({ canvas, roomImage: image, maskImage })
       const outputContext = canvas.getContext('2d')
-      outputContext.globalCompositeOperation = 'destination-in'
-      outputContext.drawImage(maskCanvas, 0, 0)
-      outputContext.globalCompositeOperation = 'source-over'
       const previewUrl = canvas.toDataURL('image/png')
 
       if (applyVersionByAreaRef.current[areaId] !== areaVersion) return
@@ -681,7 +678,7 @@ export default function Workspace({ room, onChangeRoom }) {
       const downloadContext = downloadCanvas.getContext('2d')
       downloadContext.drawImage(roomImage, 0, 0, downloadCanvas.width, downloadCanvas.height)
 
-      const previewSources = areas
+      const previewSources = [...areas].reverse()
         .map((area) => appliedPreviewsByArea[area.id]?.url)
         .filter(Boolean)
       const previewImages = await Promise.all(previewSources.map((source) => loadImage(source)))
@@ -750,7 +747,7 @@ export default function Workspace({ room, onChangeRoom }) {
 
       <main className="grid min-h-0 grid-cols-[58px_310px_minmax(0,1fr)] max-lg:grid-cols-[58px_260px_minmax(0,1fr)] max-md:grid-cols-[52px_minmax(0,1fr)]">
         <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="points" label="Surface points" onClick={() => setPanel('points')} /><ActivityButton active={panel === 'products'} icon="products" label={canUseProducts ? 'Products' : 'Add 4 points first'} disabled={!canUseProducts} onClick={() => { setPointMode(false); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
-        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} pointsByArea={pointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onUpdateArea={updateArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointMode={pointMode} onStartPoints={startAddingPoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
+        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} pointsByArea={pointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointMode={pointMode} onStartPoints={startAddingPoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
         <section className="relative grid min-h-0 min-w-0 grid-rows-[40px_minmax(0,1fr)_58px] bg-[#f3f4f5] bg-[radial-gradient(#d0d0d0_0.7px,transparent_0.7px)] bg-[length:7px_7px]">
           {downloadError && <div className="absolute right-5 top-12 z-50 max-w-xs rounded-lg bg-[#242424] px-4 py-2 text-[9px] font-semibold text-white shadow-lg" role="alert">{downloadError}</div>}
           <div className="flex items-center justify-between px-5 text-[9px] text-[#888]"><span>Workspace / <strong className="text-[#333]">{room.name}</strong></span><span className="rounded-full bg-white px-3 py-1 shadow-sm">{panel === 'points' ? 'Surface areas' : 'Products'}</span></div>
@@ -776,7 +773,7 @@ export default function Workspace({ room, onChangeRoom }) {
                 <img src={activeMaskState.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] h-full w-full object-contain" />
               )}
 
-              {areas.map((area) => appliedPreviewsByArea[area.id] && (
+              {[...areas].reverse().map((area) => appliedPreviewsByArea[area.id] && (
                 <img key={area.id} src={appliedPreviewsByArea[area.id].url} alt="" aria-hidden="true" style={compareMode ? { clipPath: `inset(0 0 0 ${comparePosition}%)` } : undefined} className="pointer-events-none absolute inset-0 z-[2] h-full w-full object-contain" />
               ))}
 
@@ -825,15 +822,15 @@ export default function Workspace({ room, onChangeRoom }) {
 
               {!compareMode && pointMode && <div className="pointer-events-none absolute left-1/2 top-4 z-40 -translate-x-1/2 rounded-full bg-[#222]/85 px-4 py-2 text-[9px] font-semibold text-white shadow-lg">Add perspective points · {activePoints.length}/4</div>}
 
-              {!compareMode && areas.map((area) => {
+              {!compareMode && areas.map((area, areaIndex) => {
                 const selected = area.id === activeAreaId
                 return (
                   <button
                     key={area.id}
                     type="button"
                     onClick={(event) => { event.stopPropagation(); selectArea(area) }}
-                    style={{ left: `${area.x}%`, top: `${area.y}%` }}
-                    className={`group absolute z-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white px-3 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] transition hover:scale-105 ${selected ? 'bg-[#ef4444] ring-4 ring-[#ef4444]/25' : 'bg-[#242424]/90'}`}
+                    style={{ left: `${area.x}%`, top: `${area.y}%`, zIndex: 10 + areas.length - areaIndex }}
+                    className={`group absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white px-3 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] transition hover:scale-105 ${selected ? 'bg-[#ef4444] ring-4 ring-[#ef4444]/25' : 'bg-[#242424]/90'}`}
                     aria-label={`Select ${area.name}`}
                   >
                     <span className="whitespace-nowrap">{area.name}</span>

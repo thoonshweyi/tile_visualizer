@@ -33,6 +33,7 @@ export default function PointsPanel({
   onSelectArea,
   onDeleteArea,
   onUpdateArea,
+  onReorderArea,
   onOpenProducts,
   maskStates,
   pointMode,
@@ -54,6 +55,8 @@ export default function PointsPanel({
   const [editingAreaId, setEditingAreaId] = useState(null)
   const [editName, setEditName] = useState('')
   const [editType, setEditType] = useState(SURFACE_TYPES[0].value)
+  const [draggedAreaId, setDraggedAreaId] = useState(null)
+  const [dropTarget, setDropTarget] = useState(null)
   const visibleAreas = filter === 'All' ? areas : areas.filter((area) => area.type === filter)
   const areaLimitReached = areas.length >= 6
   const duplicateName = Boolean(draftName.trim()) && areas.some((area) => normalizeAreaName(area.name) === normalizeAreaName(draftName))
@@ -81,6 +84,39 @@ export default function PointsPanel({
       type: editType,
     })
     cancelEditingArea()
+  }
+
+  const finishLayerDrag = () => {
+    setDraggedAreaId(null)
+    setDropTarget(null)
+  }
+
+  const handleLayerDragStart = (event, areaId) => {
+    setDraggedAreaId(areaId)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', areaId)
+  }
+
+  const handleLayerDragOver = (event, areaId) => {
+    if (!draggedAreaId || draggedAreaId === areaId) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const position = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after'
+    if (dropTarget?.areaId !== areaId || dropTarget.position !== position) {
+      setDropTarget({ areaId, position })
+    }
+  }
+
+  const handleLayerDrop = (event, areaId) => {
+    event.preventDefault()
+    const sourceAreaId = draggedAreaId || event.dataTransfer.getData('text/plain')
+    const bounds = event.currentTarget.getBoundingClientRect()
+    const position = event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after'
+    if (sourceAreaId && sourceAreaId !== areaId) {
+      onReorderArea(sourceAreaId, areaId, position)
+    }
+    finishLayerDrag()
   }
 
   return (
@@ -131,7 +167,13 @@ export default function PointsPanel({
           const maskReady = maskStates[area.id]?.status === 'success'
 
           return (
-            <div key={area.id} className={`border-b border-[#ededed] ${selected ? 'bg-[#fff0ef]' : 'bg-white hover:bg-[#fafafa]'}`}>
+            <div
+              key={area.id}
+              onDragOver={(event) => handleLayerDragOver(event, area.id)}
+              onDrop={(event) => handleLayerDrop(event, area.id)}
+              className={`relative border-b border-[#ededed] transition-opacity ${draggedAreaId === area.id ? 'opacity-45' : 'opacity-100'} ${selected ? 'bg-[#fff0ef]' : 'bg-white hover:bg-[#fafafa]'}`}
+            >
+              {dropTarget?.areaId === area.id && <span className={`pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[#ef4444] ${dropTarget.position === 'before' ? 'top-0' : 'bottom-0'}`} />}
               <div className="grid min-h-[92px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 p-3">
                 <button type="button" onClick={() => onSelectArea(area)} className={`relative grid size-14 overflow-hidden rounded-sm text-white ${selectedProduct ? 'border border-[#ddd] bg-white' : selected ? 'place-items-center bg-[#ef4444]' : 'place-items-center bg-[#333]'}`}>
                   {selectedProduct ? <><img src={selectedProduct.src} alt={selectedProduct.name} className="size-full object-cover" /><span className="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded bg-[#242424]/85 text-[7px] font-bold text-white">{areas.indexOf(area) + 1}</span></> : <strong className="text-[11px]">{String(areas.indexOf(area) + 1).padStart(2, '0')}</strong>}
@@ -139,6 +181,7 @@ export default function PointsPanel({
                 <div className="min-w-0 self-stretch py-0.5">
                   <button type="button" onClick={() => onSelectArea(area)} className="block w-full min-w-0 text-left"><strong className="block truncate text-[11px]">{area.name}</strong><small className="mt-1 flex items-center gap-1 text-[8px] text-[#999]"><Icon name={SURFACE_TYPES.find((type) => type.value === area.type)?.icon || 'points'} size={11} /> {area.type} · {areaPoints.length}/4</small></button>
                   <div className="mt-1.5 flex items-center gap-0.5">
+                    <button type="button" draggable onDragStart={(event) => handleLayerDragStart(event, area.id)} onDragEnd={finishLayerDrag} className="grid size-6 cursor-grab place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444] active:cursor-grabbing" aria-label={`Reorder layer ${area.name}`} title="Drag to reorder layer"><Icon name="grip" size={14} /></button>
                     <button type="button" onClick={() => onDeleteArea(area.id)} className="grid size-6 place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444]" aria-label={`Delete ${area.name}`} title="Delete area"><Icon name="trash" size={13} /></button>
                     <button type="button" onClick={() => startEditingArea(area)} className={`grid size-6 place-items-center rounded transition ${editingAreaId === area.id ? 'bg-white text-[#ef4444]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Edit ${area.name}`} title="Edit area"><Icon name="edit" size={13} /></button>
                     <button type="button" disabled={!maskReady || areaPoints.length === 4} onClick={() => onStartPoints(area)} className={`grid size-6 place-items-center rounded transition disabled:cursor-not-allowed disabled:opacity-25 ${selected && pointMode ? 'bg-[#ef4444] text-white' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Add points for ${area.name}`} title="Add points"><Icon name="points" size={13} /></button>
@@ -217,7 +260,7 @@ export default function PointsPanel({
           )
         })}
       </div>
-      <div className="m-4 rounded-xl bg-[#f5f5f5] p-3 text-[9px] leading-4 text-[#777]"><span className="flex items-center justify-between"><strong className="text-[#333]">Surface areas</strong><b className="text-[#ef4444]">{areas.length}/6</b></span><span className="mt-1 block">Choose an area in the panel or directly on the image.</span></div>
+      <div className="m-4 rounded-xl bg-[#f5f5f5] p-3 text-[9px] leading-4 text-[#777]"><span className="flex items-center justify-between"><strong className="text-[#333]">Surface areas</strong><b className="text-[#ef4444]">{areas.length}/6</b></span><span className="mt-1 block">Drag the grip to reorder layers. The top area appears in front.</span></div>
     </aside>
   )
 }
