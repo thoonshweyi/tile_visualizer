@@ -2,7 +2,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import axios from 'axios'
 
 export const PRODUCTS_API_URL = import.meta.env.VITE_PRODUCTS_API_URL
-  || 'https://uatproductqr.sysdevpghc.net/api/products'
+  || 'https://uatproductqr.sysdevpghc.net/api/products/workflow/stand?category_id=7'
 
 export const PRODUCT_ASSET_ORIGIN = new URL(PRODUCTS_API_URL).origin
 export const PRODUCT_ASSET_BASE_URL = import.meta.env.VITE_PRODUCT_ASSET_BASE_URL

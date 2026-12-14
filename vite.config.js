@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', '')
   const productApiUrl = env.VITE_PRODUCTS_API_URL
-    || 'https://uatproductqr.sysdevpghc.net/api/products'
+    || 'https://uatproductqr.sysdevpghc.net/api/products/workflow/stand?category_id=7'
   const productAssetTarget = new URL(productApiUrl).origin
 
   return {
