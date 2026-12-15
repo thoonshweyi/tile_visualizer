@@ -34,6 +34,7 @@ export const DEFAULT_TEXTURE_ADJUSTMENT = {
   rotation: 0,
   offsetX: 0,
   offsetY: 0,
+  lighting: 1,
 }
 
 export const DEFAULT_GROUT_SETTING = {

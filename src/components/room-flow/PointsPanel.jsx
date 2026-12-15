@@ -253,6 +253,7 @@ export default function PointsPanel({
                     <TextureSlider label="Rotate" value={adjustment.rotation} displayValue={`${adjustment.rotation}°`} min={-180} max={180} step={1} onChange={(value) => onTextureAdjustmentChange(area, 'rotation', value)} />
                     <TextureSlider label="Move X" value={adjustment.offsetX} displayValue={`${adjustment.offsetX}%`} min={-100} max={100} step={1} onChange={(value) => onTextureAdjustmentChange(area, 'offsetX', value)} />
                     <TextureSlider label="Move Y" value={adjustment.offsetY} displayValue={`${adjustment.offsetY}%`} min={-100} max={100} step={1} onChange={(value) => onTextureAdjustmentChange(area, 'offsetY', value)} />
+                    <TextureSlider label="Lighting" value={adjustment.lighting ?? 1} displayValue={`${Math.round((adjustment.lighting ?? 1) * 100)}%`} min={0.2} max={1.5} step={0.05} onChange={(value) => onTextureAdjustmentChange(area, 'lighting', value)} />
                   </div>
                 </div>
               )}

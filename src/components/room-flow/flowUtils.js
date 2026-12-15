@@ -68,7 +68,7 @@ const smoothstep = (minimum, maximum, value) => {
  * Transfers the room's broad light and shadow onto a warped tile layer.
  * The mask is feathered at the same time so the result does not look pasted on.
  */
-export function blendTextureWithRoomLighting({ canvas, roomImage, maskImage }) {
+export function blendTextureWithRoomLighting({ canvas, roomImage, maskImage, lighting = 1 }) {
   const width = canvas.width
   const height = canvas.height
   if (!width || !height) return
@@ -165,9 +165,9 @@ export function blendTextureWithRoomLighting({ canvas, roomImage, maskImage }) {
 
     // A restrained colour-temperature transfer helps warm/cool room lighting
     // affect the tile without replacing the product's actual colour.
-    tilePixels.data[index] = clamp(tilePixels.data[index] * illumination + (roomRed - luminance) * 0.08, 0, 255)
-    tilePixels.data[index + 1] = clamp(tilePixels.data[index + 1] * illumination + (roomGreen - luminance) * 0.08, 0, 255)
-    tilePixels.data[index + 2] = clamp(tilePixels.data[index + 2] * illumination + (roomBlue - luminance) * 0.08, 0, 255)
+    tilePixels.data[index] = clamp((tilePixels.data[index] * illumination + (roomRed - luminance) * 0.08) * lighting, 0, 255)
+    tilePixels.data[index + 1] = clamp((tilePixels.data[index + 1] * illumination + (roomGreen - luminance) * 0.08) * lighting, 0, 255)
+    tilePixels.data[index + 2] = clamp((tilePixels.data[index + 2] * illumination + (roomBlue - luminance) * 0.08) * lighting, 0, 255)
     tilePixels.data[index + 3] = Math.round(tilePixels.data[index + 3] * coverage * 0.96)
   }
   outputContext.putImageData(tilePixels, 0, 0)

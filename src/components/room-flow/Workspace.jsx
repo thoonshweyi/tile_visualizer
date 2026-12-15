@@ -566,7 +566,7 @@ export default function Workspace({ room, onChangeRoom }) {
       )
       cv.imshow(canvas, warpedMat)
 
-      blendTextureWithRoomLighting({ canvas, roomImage: image, maskImage })
+      blendTextureWithRoomLighting({ canvas, roomImage: image, maskImage, lighting: adjustment.lighting ?? 1 })
       const outputContext = canvas.getContext('2d')
       const previewUrl = canvas.toDataURL('image/png')
 
