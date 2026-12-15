@@ -165,9 +165,11 @@ export function blendTextureWithRoomLighting({ canvas, roomImage, maskImage, lig
 
     // A restrained colour-temperature transfer helps warm/cool room lighting
     // affect the tile without replacing the product's actual colour.
-    tilePixels.data[index] = clamp((tilePixels.data[index] * illumination + (roomRed - luminance) * 0.08) * lighting, 0, 255)
-    tilePixels.data[index + 1] = clamp((tilePixels.data[index + 1] * illumination + (roomGreen - luminance) * 0.08) * lighting, 0, 255)
-    tilePixels.data[index + 2] = clamp((tilePixels.data[index + 2] * illumination + (roomBlue - luminance) * 0.08) * lighting, 0, 255)
+    // Scale only the room's light and colour transfer. At 0, the product's
+    // original colours remain intact; at 1, the existing blend is unchanged.
+    tilePixels.data[index] = clamp(tilePixels.data[index] + ((tilePixels.data[index] * (illumination - 1)) + (roomRed - luminance) * 0.08) * lighting, 0, 255)
+    tilePixels.data[index + 1] = clamp(tilePixels.data[index + 1] + ((tilePixels.data[index + 1] * (illumination - 1)) + (roomGreen - luminance) * 0.08) * lighting, 0, 255)
+    tilePixels.data[index + 2] = clamp(tilePixels.data[index + 2] + ((tilePixels.data[index + 2] * (illumination - 1)) + (roomBlue - luminance) * 0.08) * lighting, 0, 255)
     tilePixels.data[index + 3] = Math.round(tilePixels.data[index + 3] * coverage * 0.96)
   }
   outputContext.putImageData(tilePixels, 0, 0)
