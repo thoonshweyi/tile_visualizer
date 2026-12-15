@@ -261,6 +261,8 @@ export default function Workspace({ room, onChangeRoom }) {
 
   const openProductsForArea = (area) => {
     if (maskStates[area.id]?.status !== 'success' || (pointsByArea[area.id] || []).length !== 4) return
+    window.clearTimeout(textureAdjustmentTimersRef.current[area.id])
+    delete textureAdjustmentTimersRef.current[area.id]
     clearWorkingCanvas()
     setActiveAreaId(area.id)
     setPointMode(false)
@@ -581,8 +583,6 @@ export default function Workspace({ room, onChangeRoom }) {
         })),
       }))
       setSelectedProductsByArea((current) => ({ ...current, [areaId]: product }))
-      setTextureAdjustmentsByArea((current) => ({ ...current, [areaId]: adjustment }))
-      setGroutSettingsByArea((current) => ({ ...current, [areaId]: groutSetting }))
       setAppliedPreviewsByArea((current) => ({
         ...current,
         [areaId]: { productId: product.id, url: previewUrl },
