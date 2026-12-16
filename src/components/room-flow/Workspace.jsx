@@ -15,6 +15,8 @@ import ProductsPanel from './ProductsPanel'
 export default function Workspace({ room, onChangeRoom }) {
   const roomImageRef = useRef(null)
   const workspaceViewportRef = useRef(null)
+  const panStartRef = useRef(null)
+  const suppressRoomClickRef = useRef(false)
   const tileCanvasRef = useRef(null)
   const dragPointRef = useRef(null)
   const roomFileRef = useRef(null)
@@ -31,6 +33,8 @@ export default function Workspace({ room, onChangeRoom }) {
   const [roomImageSize, setRoomImageSize] = useState({ width: 3, height: 2 })
   const [workspaceViewportSize, setWorkspaceViewportSize] = useState({ width: 0, height: 0 })
   const [zoomPercent, setZoomPercent] = useState(null)
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 })
+  const [isPanning, setIsPanning] = useState(false)
   const [isAddingArea, setIsAddingArea] = useState(false)
   const [pointMode, setPointMode] = useState(false)
   const [pendingArea, setPendingArea] = useState(null)
@@ -358,6 +362,10 @@ export default function Workspace({ room, onChangeRoom }) {
   }
 
   const handleRoomClick = (event) => {
+    if (suppressRoomClickRef.current) {
+      event.stopPropagation()
+      return
+    }
     if (pointMode && activeAreaId) {
       const nextPoint = getPerspectivePoint(event.clientX, event.clientY)
       if (!nextPoint) return
@@ -756,8 +764,49 @@ export default function Workspace({ room, onChangeRoom }) {
     Math.max(0, workspaceViewportSize.height - 40) / roomImageSize.height,
   )
   const currentZoomPercent = zoomPercent ?? fitScale * 100
+  const startPan = (event) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0 || event.target.closest('button, input')) return
+    panStartRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      panX: panOffset.x,
+      panY: panOffset.y,
+      dragging: false,
+    }
+  }
+  const movePan = (event) => {
+    const start = panStartRef.current
+    if (!start || start.pointerId !== event.pointerId) return
+    const deltaX = event.clientX - start.x
+    const deltaY = event.clientY - start.y
+    if (!start.dragging && Math.hypot(deltaX, deltaY) < 4) return
+    const viewport = workspaceViewportRef.current
+    if (!start.dragging) {
+      start.dragging = true
+      viewport.setPointerCapture(event.pointerId)
+      setIsPanning(true)
+    }
+    event.preventDefault()
+    setPanOffset({ x: start.panX + deltaX, y: start.panY + deltaY })
+  }
+  const stopPan = (event) => {
+    const start = panStartRef.current
+    if (!start || start.pointerId !== event.pointerId) return
+    panStartRef.current = null
+    if (!start.dragging) return
+    const viewport = workspaceViewportRef.current
+    if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId)
+    setIsPanning(false)
+    suppressRoomClickRef.current = true
+    window.setTimeout(() => { suppressRoomClickRef.current = false }, 0)
+  }
   const changeZoom = (direction) => {
     setZoomPercent(Math.max(10, Math.min(300, Math.round(currentZoomPercent) + direction * 10)))
+  }
+  const fitRoomToWorkspace = () => {
+    setZoomPercent(null)
+    setPanOffset({ x: 0, y: 0 })
   }
   const roomFrameStyle = {
     aspectRatio: `${roomImageSize.width} / ${roomImageSize.height}`,
@@ -767,20 +816,19 @@ export default function Workspace({ room, onChangeRoom }) {
 
   return (
     <div className="grid h-screen grid-rows-[72px_minmax(0,1fr)] overflow-hidden border-t-[5px] border-[#333] bg-[#f1f3f4] font-sans text-[#242424]">
-      <header className="grid grid-cols-[auto_1fr_auto] items-center border-b border-[#ddd] bg-white px-5 max-md:px-3"><Brand /><nav className="flex items-center justify-center gap-1 max-md:hidden"><div className="mr-2 flex items-center gap-1" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomOut" size={17} /></button><button type="button" onClick={() => setZoomPercent(null)} title="Fit image to workspace" className="min-w-12 rounded-lg px-1 py-2 text-center text-[11px] text-[#333] hover:bg-[#f4f4f4]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomIn" size={17} /></button></div><button type="button" onClick={toggleCompare} disabled={!compareMode && !canCompare} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] transition disabled:cursor-not-allowed disabled:opacity-35 ${compareMode ? 'bg-[#242424] text-white' : 'text-[#444] hover:bg-[#f4f4f4]'}`}><Icon name="compare" size={17} /> {compareMode ? 'Close compare' : 'Compare'}</button><button type="button" onClick={downloadRoom} disabled={isDownloading || isApplying} className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4] disabled:cursor-wait disabled:opacity-45"><Icon name="download" size={17} /> {isDownloading ? 'Preparing…' : 'Download'}</button><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4]"><Icon name="share" size={17} /> Share</button><button onClick={changeRoom} className="ml-2 flex items-center gap-2 rounded-full border border-[#ef4444] px-4 py-2 text-[11px] font-semibold text-[#ef4444]"><Icon name="plus" size={16} /> New room</button></nav><button className="justify-self-end rounded-full bg-[#f1f1f1] px-4 py-2 text-[10px] text-[#666]">Exit</button></header>
+      <header className="grid grid-cols-[auto_1fr_auto] items-center border-b border-[#ddd] bg-white px-5 max-md:px-3"><Brand /><nav className="flex items-center justify-center gap-1 max-md:hidden"><div className="mr-2 flex items-center gap-1" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomOut" size={17} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-12 rounded-lg px-1 py-2 text-center text-[11px] text-[#333] hover:bg-[#f4f4f4]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomIn" size={17} /></button></div><button type="button" onClick={toggleCompare} disabled={!compareMode && !canCompare} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] transition disabled:cursor-not-allowed disabled:opacity-35 ${compareMode ? 'bg-[#242424] text-white' : 'text-[#444] hover:bg-[#f4f4f4]'}`}><Icon name="compare" size={17} /> {compareMode ? 'Close compare' : 'Compare'}</button><button type="button" onClick={downloadRoom} disabled={isDownloading || isApplying} className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4] disabled:cursor-wait disabled:opacity-45"><Icon name="download" size={17} /> {isDownloading ? 'Preparing…' : 'Download'}</button><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4]"><Icon name="share" size={17} /> Share</button><button onClick={changeRoom} className="ml-2 flex items-center gap-2 rounded-full border border-[#ef4444] px-4 py-2 text-[11px] font-semibold text-[#ef4444]"><Icon name="plus" size={16} /> New room</button></nav><button className="justify-self-end rounded-full bg-[#f1f1f1] px-4 py-2 text-[10px] text-[#666]">Exit</button></header>
 
       <main className="grid min-h-0 grid-cols-[58px_310px_minmax(0,1fr)] max-lg:grid-cols-[58px_260px_minmax(0,1fr)] max-md:grid-cols-[52px_minmax(0,1fr)]">
         <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="points" label="Surface points" onClick={() => setPanel('points')} /><ActivityButton active={panel === 'products'} icon="products" label={canUseProducts ? 'Products' : 'Add 4 points first'} disabled={!canUseProducts} onClick={() => { setPointMode(false); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
         <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} pointsByArea={pointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointMode={pointMode} onStartPoints={startAddingPoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
         <section className="relative grid min-h-0 min-w-0 grid-rows-[40px_minmax(0,1fr)_58px] bg-[#f3f4f5] bg-[radial-gradient(#d0d0d0_0.7px,transparent_0.7px)] bg-[length:7px_7px]">
           {downloadError && <div className="absolute right-5 top-12 z-50 max-w-xs rounded-lg bg-[#242424] px-4 py-2 text-[9px] font-semibold text-white shadow-lg" role="alert">{downloadError}</div>}
-          <div className="flex items-center justify-between px-5 text-[9px] text-[#888]"><span>Workspace / <strong className="text-[#333]">{room.name}</strong></span><div className="flex items-center gap-2"><div className="hidden items-center gap-1 max-md:flex" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomOut" size={15} /></button><button type="button" onClick={() => setZoomPercent(null)} title="Fit image to workspace" className="min-w-10 rounded bg-white px-1 py-1.5 text-center text-[#333]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomIn" size={15} /></button></div><span className="rounded-full bg-white px-3 py-1 shadow-sm max-md:hidden">{panel === 'points' ? 'Surface areas' : 'Products'}</span></div></div>
-          <div ref={workspaceViewportRef} className="min-h-0 min-w-0 overflow-auto">
-            <div className="box-border flex min-h-full min-w-full w-max items-center justify-center p-5">
+          <div className="flex items-center justify-between px-5 text-[9px] text-[#888]"><span>Workspace / <strong className="text-[#333]">{room.name}</strong></span><div className="flex items-center gap-2"><div className="hidden items-center gap-1 max-md:flex" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomOut" size={15} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-10 rounded bg-white px-1 py-1.5 text-center text-[#333]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomIn" size={15} /></button></div><span className="rounded-full bg-white px-3 py-1 shadow-sm max-md:hidden">{panel === 'points' ? 'Surface areas' : 'Products'}</span></div></div>
+          <div ref={workspaceViewportRef} onPointerDown={startPan} onPointerMove={movePan} onPointerUp={stopPan} onPointerCancel={stopPan} onPointerLeave={(event) => { if (!panStartRef.current?.dragging) stopPan(event) }} className={`relative min-h-0 min-w-0 overflow-hidden select-none ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}>
             <div
               onClick={handleRoomClick}
-              style={roomFrameStyle}
-              className={`relative shrink-0 overflow-visible rounded-sm bg-[#ddd] shadow-[0_18px_50px_rgba(0,0,0,0.16)] ${(isAddingArea || pointMode) ? 'cursor-crosshair ring-2 ring-[#ef4444] ring-offset-2' : ''}`}
+              style={{ ...roomFrameStyle, transform: `translate(calc(-50% + ${panOffset.x}px), calc(-50% + ${panOffset.y}px))` }}
+              className={`absolute left-1/2 top-1/2 overflow-visible rounded-sm bg-[#ddd] shadow-[0_18px_50px_rgba(0,0,0,0.16)] ${(isAddingArea || pointMode) ? 'cursor-crosshair ring-2 ring-[#ef4444] ring-offset-2' : ''}`}
             >
               <img
                 ref={roomImageRef}
@@ -871,7 +919,6 @@ export default function Workspace({ room, onChangeRoom }) {
                   <span className="relative flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-white bg-[#ef4444] px-3 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] ring-4 ring-[#ef4444]/20"><Icon name="points" size={12} /> {draftName.trim() || `Area ${String(areas.length + 1).padStart(2, '0')}`}</span>
                 </span>
               )}
-            </div>
             </div>
           </div>
           <div className="grid grid-cols-[minmax(170px,240px)_minmax(0,1fr)] border-t border-[#ddd] bg-white">
