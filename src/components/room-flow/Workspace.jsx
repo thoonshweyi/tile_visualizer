@@ -258,7 +258,7 @@ export default function Workspace({ room, onChangeRoom }) {
   const selectArea = (area) => {
     clearWorkingCanvas()
     setPointMode(false)
-    setPointsEditorAreaId(null)
+    setPointsEditorAreaId((pointsByArea[area.id] || []).length === 4 && !confirmedPointsByArea[area.id] ? area.id : null)
     setPanel('points')
     setActiveAreaId(area.id)
     requestMaskForArea(area)
@@ -412,7 +412,6 @@ export default function Workspace({ room, onChangeRoom }) {
       setConfirmedPointsByArea((current) => ({ ...current, [activeAreaId]: false }))
       if (completedPoints.length === 4) {
         setPointMode(false)
-        setPointsEditorAreaId(null)
       }
       clearWorkingCanvas()
       clearAreaProduct(activeAreaId)
@@ -446,7 +445,6 @@ export default function Workspace({ room, onChangeRoom }) {
     if (!activeAreaId) return
     clearWorkingCanvas()
     clearAreaProduct(activeAreaId)
-    setConfirmedPointsByArea((current) => ({ ...current, [activeAreaId]: false }))
     dragPointRef.current = { areaId: activeAreaId, index }
     event.currentTarget.setPointerCapture(event.pointerId)
   }

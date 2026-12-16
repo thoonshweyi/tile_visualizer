@@ -75,6 +75,7 @@ export default function PointsPanel({
   const pointSettingsArea = areas.find((area) => area.id === pointSettings?.areaId)
   const pointSettingsCount = pointSettingsArea ? (pointsByArea[pointSettingsArea.id] || []).length : 0
   const pointSettingsEditing = pointSettingsArea?.id === activeAreaId && pointsEditorAreaId === activeAreaId
+  const pointSettingsAwaitingConfirmation = pointSettingsEditing && pointSettingsCount === 4 && !confirmedPointsByArea[pointSettingsArea.id]
 
   useEffect(() => {
     if (!pointSettings) return undefined
@@ -104,7 +105,7 @@ export default function PointsPanel({
     const bounds = event.currentTarget.getBoundingClientRect()
     setPointSettings((current) => current?.areaId === areaId ? null : {
       areaId,
-      left: Math.max(8, Math.min(bounds.right - 192, window.innerWidth - 216)),
+      left: Math.max(8, Math.min(bounds.right + 8, window.innerWidth - 216)),
       top: bounds.bottom + 212 <= window.innerHeight
         ? bounds.bottom + 8
         : Math.max(8, bounds.top - 204),
@@ -319,9 +320,9 @@ export default function PointsPanel({
               <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#fff0ef] text-[#ef4444]"><Icon name="plus" size={15} /></span>
               <span className="min-w-0"><strong className="block text-[9px] text-[#333]">Add points</strong><small className="block text-[7px] text-[#999]">Set the 4 corner points</small></span>
             </button>
-            <button type="button" role="menuitem" disabled={pointSettingsCount === 0 && !pointSettingsEditing} onClick={() => { if (pointSettingsEditing) onHidePoints(); else onAdjustPoints(pointSettingsArea); setPointSettings(null) }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#fff0ef] disabled:cursor-not-allowed disabled:opacity-40">
+            <button type="button" role="menuitem" disabled={(pointSettingsCount === 0 && !pointSettingsEditing) || pointSettingsAwaitingConfirmation} onClick={() => { if (pointSettingsEditing) onHidePoints(); else onAdjustPoints(pointSettingsArea); setPointSettings(null) }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#fff0ef] disabled:cursor-not-allowed disabled:opacity-40">
               <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#fff0ef] text-[#ef4444]"><Icon name="edit" size={14} /></span>
-              <span className="min-w-0"><strong className="block text-[9px] text-[#333]">{pointSettingsEditing ? 'Hide points' : 'Adjust points'}</strong><small className="block text-[7px] text-[#999]">{pointSettingsEditing ? 'Finish adjusting' : 'Fine-tune perspective'}</small></span>
+              <span className="min-w-0"><strong className="block text-[9px] text-[#333]">{pointSettingsEditing && !pointSettingsAwaitingConfirmation ? 'Hide points' : 'Adjust points'}</strong><small className="block text-[7px] text-[#999]">{pointSettingsAwaitingConfirmation ? 'Confirm on the area marker' : pointSettingsEditing ? 'Finish adjusting' : 'Fine-tune perspective'}</small></span>
             </button>
             <button type="button" role="menuitem" disabled={pointSettingsCount === 0} onClick={() => { onResetPoints(pointSettingsArea); setPointSettings(null) }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#fff0ef] disabled:cursor-not-allowed disabled:opacity-40">
               <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#fff0ef] text-[#ef4444]"><Icon name="reset" size={14} /></span>
