@@ -29,6 +29,7 @@ export default function PointsPanel({
   areas,
   activeAreaId,
   pointsByArea,
+  confirmedPointsByArea,
   selectedProductsByArea,
   textureAdjustmentsByArea,
   onSelectArea,
@@ -207,6 +208,7 @@ export default function PointsPanel({
         {visibleAreas.map((area) => {
           const selected = activeAreaId === area.id
           const areaPoints = pointsByArea[area.id] || []
+          const pointsConfirmed = Boolean(confirmedPointsByArea[area.id] && areaPoints.length === 4)
           const selectedProduct = selectedProductsByArea[area.id]
           const adjustment = textureAdjustmentsByArea[area.id] || DEFAULT_TEXTURE_ADJUSTMENT
           const maskReady = maskStates[area.id]?.status === 'success'
@@ -232,10 +234,10 @@ export default function PointsPanel({
                     <button type="button" onClick={(event) => togglePointSettings(event, area.id)} aria-haspopup="menu" aria-expanded={pointSettings?.areaId === area.id} className={`grid size-6 place-items-center rounded transition ${pointSettings?.areaId === area.id || (selected && pointMode) ? 'bg-[#ef4444] text-white shadow-[0_2px_7px_rgba(239,68,68,.25)]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Point settings for ${area.name}`} title="Point settings"><Icon name="points" size={13} /></button>
                   </div>
                   {maskStates[area.id]?.status === 'loading' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]">Generating mask…</small>}
-                  {maskReady && <small className="mt-1 block truncate text-[7px] font-semibold text-[#568638]">{selectedProduct ? `${selectedProduct.name} applied` : 'Mask ready'}</small>}
+                  {maskReady && <small className={`mt-1 block truncate text-[7px] font-semibold ${areaPoints.length === 4 && !pointsConfirmed ? 'text-[#b46a31]' : 'text-[#568638]'}`}>{selectedProduct ? `${selectedProduct.name} applied` : areaPoints.length === 4 && !pointsConfirmed ? 'Confirm points on area marker' : 'Mask ready'}</small>}
                   {maskStates[area.id]?.status === 'error' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]" title={maskStates[area.id].error}>Mask failed</small>}
                 </div>
-                <button type="button" disabled={areaPoints.length !== 4} onClick={() => onOpenProducts(area)} className={`min-w-[82px] rounded-full px-3 py-2 text-[8px] font-semibold transition disabled:cursor-not-allowed disabled:bg-[#eee] disabled:text-[#aaa] ${selectedProduct ? 'bg-[#f0e5e4] text-[#777] hover:bg-[#eadad8]' : 'bg-black text-white hover:bg-[#222]'}`}>{selectedProduct ? 'Change product' : '+ Select product'}</button>
+                {pointsConfirmed && <button type="button" onClick={() => onOpenProducts(area)} className={`min-w-[82px] rounded-full px-3 py-2 text-[8px] font-semibold transition ${selectedProduct ? 'bg-[#f0e5e4] text-[#777] hover:bg-[#eadad8]' : 'bg-black text-white hover:bg-[#222]'}`}>{selectedProduct ? 'Change product' : '+ Select product'}</button>}
               </div>
               {editingAreaId === area.id && (
                 <div className="border-t border-[#f1cfcc] bg-[#fff8f7] px-3 pb-3 pt-3">

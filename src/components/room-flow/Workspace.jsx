@@ -30,6 +30,7 @@ export default function Workspace({ room, onChangeRoom }) {
   const [activeAreaId, setActiveAreaId] = useState(null)
   const [maskStates, setMaskStates] = useState({})
   const [pointsByArea, setPointsByArea] = useState({})
+  const [confirmedPointsByArea, setConfirmedPointsByArea] = useState({})
   const [roomImageSize, setRoomImageSize] = useState({ width: 3, height: 2 })
   const [workspaceViewportSize, setWorkspaceViewportSize] = useState({ width: 0, height: 0 })
   const [zoomPercent, setZoomPercent] = useState(null)
@@ -271,6 +272,14 @@ export default function Workspace({ room, onChangeRoom }) {
     setPanel('points')
     setPointMode(true)
     setPointsEditorAreaId(areaId)
+    setConfirmedPointsByArea((current) => ({ ...current, [areaId]: false }))
+  }
+
+  const confirmAreaPoints = (areaId) => {
+    if (activeAreaId !== areaId || (pointsByArea[areaId] || []).length !== 4) return
+    setConfirmedPointsByArea((current) => ({ ...current, [areaId]: true }))
+    setPointMode(false)
+    setPointsEditorAreaId(null)
   }
 
   const adjustPoints = (area) => {
@@ -292,12 +301,13 @@ export default function Workspace({ room, onChangeRoom }) {
     clearWorkingCanvas()
     clearAreaProduct(areaId)
     setPointsByArea((current) => ({ ...current, [areaId]: [] }))
+    setConfirmedPointsByArea((current) => ({ ...current, [areaId]: false }))
     if (pointsEditorAreaId === areaId) setPointsEditorAreaId(null)
     if (activeAreaId === areaId) setPointMode(false)
   }
 
   const openProductsForArea = (area) => {
-    if (maskStates[area.id]?.status !== 'success' || (pointsByArea[area.id] || []).length !== 4) return
+    if (maskStates[area.id]?.status !== 'success' || (pointsByArea[area.id] || []).length !== 4 || !confirmedPointsByArea[area.id]) return
     window.clearTimeout(textureAdjustmentTimersRef.current[area.id])
     delete textureAdjustmentTimersRef.current[area.id]
     clearWorkingCanvas()
@@ -327,6 +337,11 @@ export default function Workspace({ room, onChangeRoom }) {
       return next
     })
     setPointsByArea((current) => {
+      const next = { ...current }
+      delete next[areaId]
+      return next
+    })
+    setConfirmedPointsByArea((current) => {
       const next = { ...current }
       delete next[areaId]
       return next
@@ -394,6 +409,7 @@ export default function Workspace({ room, onChangeRoom }) {
       const nextPoints = [...currentPoints, nextPoint]
       const completedPoints = nextPoints.length === 4 ? orderPoints(nextPoints) : nextPoints
       setPointsByArea((current) => ({ ...current, [activeAreaId]: completedPoints }))
+      setConfirmedPointsByArea((current) => ({ ...current, [activeAreaId]: false }))
       if (completedPoints.length === 4) {
         setPointMode(false)
         setPointsEditorAreaId(null)
@@ -430,6 +446,7 @@ export default function Workspace({ room, onChangeRoom }) {
     if (!activeAreaId) return
     clearWorkingCanvas()
     clearAreaProduct(activeAreaId)
+    setConfirmedPointsByArea((current) => ({ ...current, [activeAreaId]: false }))
     dragPointRef.current = { areaId: activeAreaId, index }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -773,7 +790,8 @@ export default function Workspace({ room, onChangeRoom }) {
   const activeMaskState = activeArea ? maskStates[activeArea.id] : null
   const activePoints = activeAreaId ? pointsByArea[activeAreaId] || [] : []
   const selectedProduct = activeAreaId ? selectedProductsByArea[activeAreaId] || null : null
-  const canUseProducts = Boolean(activeArea && activeMaskState?.status === 'success' && activePoints.length === 4)
+  const canUseProducts = Boolean(activeArea && activeMaskState?.status === 'success' && activePoints.length === 4 && confirmedPointsByArea[activeAreaId])
+  const productActivityLabel = canUseProducts ? 'Products' : activePoints.length === 4 ? 'Confirm points first' : 'Add 4 points first'
   const canOpenGrout = Boolean(activeArea && selectedProduct && activePoints.length === 4 && !isApplying)
   const activeGroutSetting = activeAreaId ? groutSettingsByArea[activeAreaId] || DEFAULT_GROUT_SETTING : DEFAULT_GROUT_SETTING
 
@@ -843,8 +861,8 @@ export default function Workspace({ room, onChangeRoom }) {
       <header className="grid grid-cols-[auto_1fr_auto] items-center border-b border-[#ddd] bg-white px-5 max-md:px-3"><Brand /><nav className="flex items-center justify-center gap-1 max-md:hidden"><div className="mr-2 flex items-center gap-1" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomOut" size={17} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-12 rounded-lg px-1 py-2 text-center text-[11px] text-[#333] hover:bg-[#f4f4f4]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomIn" size={17} /></button></div><button type="button" onClick={toggleCompare} disabled={!compareMode && !canCompare} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] transition disabled:cursor-not-allowed disabled:opacity-35 ${compareMode ? 'bg-[#242424] text-white' : 'text-[#444] hover:bg-[#f4f4f4]'}`}><Icon name="compare" size={17} /> {compareMode ? 'Close compare' : 'Compare'}</button><button type="button" onClick={downloadRoom} disabled={isDownloading || isApplying} className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4] disabled:cursor-wait disabled:opacity-45"><Icon name="download" size={17} /> {isDownloading ? 'Preparing…' : 'Download'}</button><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4]"><Icon name="share" size={17} /> Share</button><button onClick={changeRoom} className="ml-2 flex items-center gap-2 rounded-full border border-[#ef4444] px-4 py-2 text-[11px] font-semibold text-[#ef4444]"><Icon name="plus" size={16} /> New room</button></nav><button className="justify-self-end rounded-full bg-[#f1f1f1] px-4 py-2 text-[10px] text-[#666]">Exit</button></header>
 
       <main className="grid min-h-0 grid-cols-[58px_310px_minmax(0,1fr)] max-lg:grid-cols-[58px_260px_minmax(0,1fr)] max-md:grid-cols-[52px_minmax(0,1fr)]">
-        <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="points" label="Surface points" onClick={() => setPanel('points')} /><ActivityButton active={panel === 'products'} icon="products" label={canUseProducts ? 'Products' : 'Add 4 points first'} disabled={!canUseProducts} onClick={() => { setPointMode(false); setPointsEditorAreaId(null); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
-        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} pointsByArea={pointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointMode={pointMode} pointsEditorAreaId={pointsEditorAreaId} onStartPoints={startAddingPoints} onAdjustPoints={adjustPoints} onHidePoints={hidePoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
+        <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="points" label="Surface points" onClick={() => setPanel('points')} /><ActivityButton active={panel === 'products'} icon="products" label={productActivityLabel} disabled={!canUseProducts} onClick={() => { setPointMode(false); setPointsEditorAreaId(null); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
+        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} pointsByArea={pointsByArea} confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointMode={pointMode} pointsEditorAreaId={pointsEditorAreaId} onStartPoints={startAddingPoints} onAdjustPoints={adjustPoints} onHidePoints={hidePoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
         <section className="relative grid min-h-0 min-w-0 grid-rows-[40px_minmax(0,1fr)_58px] bg-[#f3f4f5] bg-[radial-gradient(#d0d0d0_0.7px,transparent_0.7px)] bg-[length:7px_7px]">
           {downloadError && <div className="absolute right-5 top-12 z-50 max-w-xs rounded-lg bg-[#242424] px-4 py-2 text-[9px] font-semibold text-white shadow-lg" role="alert">{downloadError}</div>}
           <div className="flex items-center justify-between px-5 text-[9px] text-[#888]"><span>Workspace / <strong className="text-[#333]">{room.name}</strong></span><div className="flex items-center gap-2"><div className="hidden items-center gap-1 max-md:flex" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomOut" size={15} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-10 rounded bg-white px-1 py-1.5 text-center text-[#333]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomIn" size={15} /></button></div><span className="rounded-full bg-white px-3 py-1 shadow-sm max-md:hidden">{panel === 'points' ? 'Surface areas' : 'Products'}</span></div></div>
@@ -921,17 +939,29 @@ export default function Workspace({ room, onChangeRoom }) {
 
               {!compareMode && areas.map((area, areaIndex) => {
                 const selected = area.id === activeAreaId
+                const hasFourPoints = (pointsByArea[area.id] || []).length === 4
+                const pointsConfirmed = Boolean(confirmedPointsByArea[area.id] && hasFourPoints)
                 return (
-                  <button
+                  <div
                     key={area.id}
-                    type="button"
-                    onClick={(event) => { event.stopPropagation(); selectArea(area) }}
+                    onClick={(event) => event.stopPropagation()}
                     style={{ left: `${area.x}%`, top: `${area.y}%`, zIndex: 10 + areas.length - areaIndex }}
-                    className={`group absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white px-3 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] transition hover:scale-105 ${selected ? 'bg-[#ef4444] ring-4 ring-[#ef4444]/25' : 'bg-[#242424]/90'}`}
-                    aria-label={`Select ${area.name}`}
+                    className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full border-2 border-white px-2.5 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] ${selected ? 'gap-1 bg-[#ef4444] ring-4 ring-[#ef4444]/25' : 'bg-[#242424]/90'}`}
                   >
-                    <span className="whitespace-nowrap">{area.name}</span>
-                  </button>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); selectArea(area) }} className="whitespace-nowrap" aria-label={`Select ${area.name}`}>{area.name}</button>
+                    {selected && (
+                      <button
+                        type="button"
+                        disabled={!hasFourPoints || pointsConfirmed}
+                        onClick={(event) => { event.stopPropagation(); confirmAreaPoints(area.id) }}
+                        aria-label={pointsConfirmed ? `Points confirmed for ${area.name}` : `Confirm points for ${area.name}`}
+                        title={hasFourPoints ? pointsConfirmed ? 'Points confirmed' : 'Confirm points' : 'Add 4 points to confirm'}
+                        className="grid size-3.5 place-items-center rounded-full disabled:cursor-default"
+                      >
+                        <span className={`grid size-3 place-items-center rounded-full border border-white ${pointsConfirmed ? 'bg-white text-[#ef4444]' : 'text-transparent'} ${!hasFourPoints ? 'opacity-50' : ''}`}><span className="text-[8px] leading-none">✓</span></span>
+                      </button>
+                    )}
+                  </div>
                 )
               })}
 
