@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { normalizeAreaName } from './flowUtils'
 import { DEFAULT_TEXTURE_ADJUSTMENT, SURFACE_TYPES } from './flowData'
@@ -37,7 +38,10 @@ export default function PointsPanel({
   onOpenProducts,
   maskStates,
   pointMode,
+  pointsEditorAreaId,
   onStartPoints,
+  onAdjustPoints,
+  onHidePoints,
   onResetPoints,
   onTextureAdjustmentChange,
   onResetTextureAdjustment,
@@ -57,6 +61,9 @@ export default function PointsPanel({
   const [editType, setEditType] = useState(SURFACE_TYPES[0].value)
   const [draggedAreaId, setDraggedAreaId] = useState(null)
   const [dropTarget, setDropTarget] = useState(null)
+  const [pointSettings, setPointSettings] = useState(null)
+  const pointSettingsRef = useRef(null)
+  const pointSettingsTriggerRef = useRef(null)
   const visibleAreas = filter === 'All' ? areas : areas.filter((area) => area.type === filter)
   const areaLimitReached = areas.length >= 6
   const duplicateName = Boolean(draftName.trim()) && areas.some((area) => normalizeAreaName(area.name) === normalizeAreaName(draftName))
@@ -64,6 +71,44 @@ export default function PointsPanel({
     area.id !== editingAreaId
     && normalizeAreaName(area.name) === normalizeAreaName(editName)
   ))
+  const pointSettingsArea = areas.find((area) => area.id === pointSettings?.areaId)
+  const pointSettingsCount = pointSettingsArea ? (pointsByArea[pointSettingsArea.id] || []).length : 0
+  const pointSettingsEditing = pointSettingsArea?.id === activeAreaId && pointsEditorAreaId === activeAreaId
+
+  useEffect(() => {
+    if (!pointSettings) return undefined
+    const dismissOnOutsideClick = (event) => {
+      if (!pointSettingsRef.current?.contains(event.target) && !pointSettingsTriggerRef.current?.contains(event.target)) {
+        setPointSettings(null)
+      }
+    }
+    const dismissOnEscape = (event) => {
+      if (event.key === 'Escape') setPointSettings(null)
+    }
+    const dismissOnScroll = () => setPointSettings(null)
+    document.addEventListener('pointerdown', dismissOnOutsideClick)
+    document.addEventListener('keydown', dismissOnEscape)
+    window.addEventListener('scroll', dismissOnScroll, true)
+    window.addEventListener('resize', dismissOnScroll)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOnOutsideClick)
+      document.removeEventListener('keydown', dismissOnEscape)
+      window.removeEventListener('scroll', dismissOnScroll, true)
+      window.removeEventListener('resize', dismissOnScroll)
+    }
+  }, [pointSettings])
+
+  const togglePointSettings = (event, areaId) => {
+    pointSettingsTriggerRef.current = event.currentTarget
+    const bounds = event.currentTarget.getBoundingClientRect()
+    setPointSettings((current) => current?.areaId === areaId ? null : {
+      areaId,
+      left: Math.max(8, Math.min(bounds.right - 192, window.innerWidth - 216)),
+      top: bounds.bottom + 212 <= window.innerHeight
+        ? bounds.bottom + 8
+        : Math.max(8, bounds.top - 204),
+    })
+  }
 
   const startEditingArea = (area) => {
     setEditingAreaId(area.id)
@@ -184,8 +229,7 @@ export default function PointsPanel({
                     <button type="button" draggable onDragStart={(event) => handleLayerDragStart(event, area.id)} onDragEnd={finishLayerDrag} className="grid size-6 cursor-grab place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444] active:cursor-grabbing" aria-label={`Reorder layer ${area.name}`} title="Drag to reorder layer"><Icon name="grip" size={14} /></button>
                     <button type="button" onClick={() => onDeleteArea(area.id)} className="grid size-6 place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444]" aria-label={`Delete ${area.name}`} title="Delete area"><Icon name="trash" size={13} /></button>
                     <button type="button" onClick={() => startEditingArea(area)} className={`grid size-6 place-items-center rounded transition ${editingAreaId === area.id ? 'bg-white text-[#ef4444]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Edit ${area.name}`} title="Edit area"><Icon name="edit" size={13} /></button>
-                    <button type="button" disabled={!maskReady || areaPoints.length === 4} onClick={() => onStartPoints(area)} className={`grid size-6 place-items-center rounded transition disabled:cursor-not-allowed disabled:opacity-25 ${selected && pointMode ? 'bg-[#ef4444] text-white' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Add points for ${area.name}`} title="Add points"><Icon name="points" size={13} /></button>
-                    <button type="button" disabled={areaPoints.length === 0} onClick={() => onResetPoints(area)} className="grid size-6 place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-25" aria-label={`Reset points for ${area.name}`} title="Reset points"><Icon name="reset" size={13} /></button>
+                    <button type="button" onClick={(event) => togglePointSettings(event, area.id)} aria-haspopup="menu" aria-expanded={pointSettings?.areaId === area.id} className={`grid size-6 place-items-center rounded transition ${pointSettings?.areaId === area.id || (selected && pointMode) ? 'bg-[#ef4444] text-white shadow-[0_2px_7px_rgba(239,68,68,.25)]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Point settings for ${area.name}`} title="Point settings"><Icon name="points" size={13} /></button>
                   </div>
                   {maskStates[area.id]?.status === 'loading' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]">Generating mask…</small>}
                   {maskReady && <small className="mt-1 block truncate text-[7px] font-semibold text-[#568638]">{selectedProduct ? `${selectedProduct.name} applied` : 'Mask ready'}</small>}
@@ -262,6 +306,29 @@ export default function PointsPanel({
         })}
       </div>
       <div className="m-4 rounded-xl bg-[#f5f5f5] p-3 text-[9px] leading-4 text-[#777]"><span className="flex items-center justify-between"><strong className="text-[#333]">Surface areas</strong><b className="text-[#ef4444]">{areas.length}/6</b></span><span className="mt-1 block">Drag the grip to reorder layers. The top area appears in front.</span></div>
+      {pointSettingsArea && createPortal(
+        <div ref={pointSettingsRef} role="menu" aria-label={`Point settings for ${pointSettingsArea.name}`} style={{ left: pointSettings.left, top: pointSettings.top }} className="fixed z-[100] w-[208px] rounded-xl border border-[#ece7e6] bg-white p-1.5 shadow-[0_14px_35px_rgba(34,28,28,.16)]">
+          <div className="flex items-center justify-between border-b border-[#f0eceb] px-2 py-1.5">
+            <strong className="text-[9px] font-bold uppercase tracking-[0.04em] text-[#333]">Point settings</strong>
+            <button type="button" onClick={() => setPointSettings(null)} aria-label="Close point settings" className="grid size-5 place-items-center rounded-full text-[14px] leading-none text-[#aaa] hover:bg-[#f7f4f3] hover:text-[#555]">×</button>
+          </div>
+          <div className="space-y-0.5 pt-1">
+            <button type="button" role="menuitem" disabled={maskStates[pointSettingsArea.id]?.status !== 'success' || pointSettingsCount === 4} onClick={() => { onStartPoints(pointSettingsArea); setPointSettings(null) }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#fff0ef] disabled:cursor-not-allowed disabled:opacity-40">
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#fff0ef] text-[#ef4444]"><Icon name="plus" size={15} /></span>
+              <span className="min-w-0"><strong className="block text-[9px] text-[#333]">Add points</strong><small className="block text-[7px] text-[#999]">Set the 4 corner points</small></span>
+            </button>
+            <button type="button" role="menuitem" disabled={pointSettingsCount === 0 && !pointSettingsEditing} onClick={() => { if (pointSettingsEditing) onHidePoints(); else onAdjustPoints(pointSettingsArea); setPointSettings(null) }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#fff0ef] disabled:cursor-not-allowed disabled:opacity-40">
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#fff0ef] text-[#ef4444]"><Icon name="edit" size={14} /></span>
+              <span className="min-w-0"><strong className="block text-[9px] text-[#333]">{pointSettingsEditing ? 'Hide points' : 'Adjust points'}</strong><small className="block text-[7px] text-[#999]">{pointSettingsEditing ? 'Finish adjusting' : 'Fine-tune perspective'}</small></span>
+            </button>
+            <button type="button" role="menuitem" disabled={pointSettingsCount === 0} onClick={() => { onResetPoints(pointSettingsArea); setPointSettings(null) }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#fff0ef] disabled:cursor-not-allowed disabled:opacity-40">
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[#fff0ef] text-[#ef4444]"><Icon name="reset" size={14} /></span>
+              <span className="min-w-0"><strong className="block text-[9px] text-[#333]">Reset points</strong><small className="block text-[7px] text-[#999]">Clear current corners</small></span>
+            </button>
+          </div>
+        </div>,
+        document.body,
+      )}
     </aside>
   )
 }
