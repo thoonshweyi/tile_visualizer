@@ -229,6 +229,7 @@ export default function PointsPanel({
         {visibleAreas.length === 0 && !isAddingArea && <div className="px-6 py-10 text-center"><span className="mx-auto grid size-11 place-items-center rounded-full bg-[#f3f3f3] text-[#999]"><Icon name="points" size={20} /></span><strong className="mt-3 block text-[10px]">No areas yet</strong><p className="mt-1 text-[8px] leading-4 text-[#999]">Click Add area to mark your first wall or floor.</p></div>}
         {visibleAreas.map((area) => {
           const selected = multiSelectMode ? selectedAreaIds.includes(area.id) : activeAreaId === area.id
+          const isCurrent = activeAreaId === area.id
           const showTextureAdjustment = textureAdjustmentAreaId === area.id
           const areaPoints = pointsByArea[area.id] || []
           const pointsConfirmed = Boolean(confirmedPointsByArea[area.id] && areaPoints.length === 4)
@@ -241,13 +242,13 @@ export default function PointsPanel({
               key={area.id}
               onDragOver={(event) => handleLayerDragOver(event, area.id)}
               onDrop={(event) => handleLayerDrop(event, area.id)}
-              className={`relative border-b border-[#ededed] transition-opacity ${draggedAreaId === area.id ? 'opacity-45' : 'opacity-100'} ${selected ? 'bg-[#fff0ef]' : 'bg-white hover:bg-[#fafafa]'}`}
+              className={`relative border-b border-[#ededed] transition-opacity ${draggedAreaId === area.id ? 'opacity-45' : 'opacity-100'} ${isCurrent ? 'bg-[#fff0ef]' : 'bg-white hover:bg-[#fafafa]'}`}
             >
               {dropTarget?.areaId === area.id && <span className={`pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[#ef4444] ${dropTarget.position === 'before' ? 'top-0' : 'bottom-0'}`} />}
               <div className="relative grid min-h-[92px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 p-3">
                 {multiSelectMode && <span aria-hidden="true" className={`pointer-events-none absolute left-2.5 top-2.5 z-10 grid size-5 place-items-center rounded-full ${selected ? 'bg-[#ef4444] text-white shadow-[0_2px_6px_rgba(239,68,68,.3)]' : 'bg-white/90 text-[#bbb] shadow-sm'}`}><Icon name="check" size={12} /></span>}
-                <button type="button" onClick={() => toggleSelectedArea(area.id)} aria-pressed={selected} aria-label={multiSelectMode ? `${selected ? 'Deselect' : 'Select'} ${area.name}` : `Open ${area.name}`} className="absolute inset-0 z-20 cursor-pointer rounded-sm hover:ring-1 hover:ring-inset hover:ring-[#ef4444]/40" title={multiSelectMode ? `${selected ? 'Deselect' : 'Select'} ${area.name}` : `Open ${area.name}`} />
-                <button type="button" onClick={() => onSelectArea(area)} className={`relative grid size-14 overflow-hidden rounded-sm text-white ${selectedProduct ? 'border border-[#ddd] bg-white' : selected ? 'place-items-center bg-[#ef4444]' : 'place-items-center bg-[#333]'}`}>
+                <button type="button" onClick={() => toggleSelectedArea(area.id)} aria-pressed={selected} aria-label={multiSelectMode ? `${selected ? 'Deselect' : 'Select'} ${area.name}` : `Open ${area.name}`} className="absolute inset-0 z-20 cursor-pointer rounded-sm hover:ring-1 hover:ring-inset hover:ring-[#d6d6d6]" title={multiSelectMode ? `${selected ? 'Deselect' : 'Select'} ${area.name}` : `Open ${area.name}`} />
+                <button type="button" onClick={() => onSelectArea(area)} className={`relative grid size-14 overflow-hidden rounded-sm text-white ${selectedProduct ? 'border border-[#ddd] bg-white' : isCurrent ? 'place-items-center bg-[#ef4444]' : 'place-items-center bg-[#333]'}`}>
                   {selectedProduct ? <><img src={selectedProduct.src} alt={selectedProduct.name} className="size-full object-cover" /><span className="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded bg-[#242424]/85 text-[7px] font-bold text-white">{areas.indexOf(area) + 1}</span></> : <strong className="text-[11px]">{String(areas.indexOf(area) + 1).padStart(2, '0')}</strong>}
                 </button>
                 <div className="min-w-0 self-stretch py-0.5">
@@ -256,7 +257,7 @@ export default function PointsPanel({
                     <button type="button" draggable onDragStart={(event) => handleLayerDragStart(event, area.id)} onDragEnd={finishLayerDrag} className="relative z-30 grid size-6 cursor-grab place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444] active:cursor-grabbing" aria-label={`Reorder layer ${area.name}`} title="Drag to reorder layer"><Icon name="grip" size={14} /></button>
                     <button type="button" onClick={() => onDeleteArea(area.id)} className="relative z-30 grid size-6 place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444]" aria-label={`Delete ${area.name}`} title="Delete area"><Icon name="trash" size={13} /></button>
                     <button type="button" onClick={() => startEditingArea(area)} className={`relative z-30 grid size-6 place-items-center rounded transition ${editingAreaId === area.id ? 'bg-white text-[#ef4444]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Edit ${area.name}`} title="Edit area"><Icon name="edit" size={13} /></button>
-                    <button type="button" onClick={(event) => togglePointSettings(event, area.id)} aria-haspopup="menu" aria-expanded={pointSettings?.areaId === area.id} className={`relative z-30 grid size-6 place-items-center rounded transition ${pointSettings?.areaId === area.id || (selected && pointMode) ? 'bg-[#ef4444] text-white shadow-[0_2px_7px_rgba(239,68,68,.25)]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Point settings for ${area.name}`} title="Point settings"><Icon name="points" size={13} /></button>
+                    <button type="button" onClick={(event) => togglePointSettings(event, area.id)} aria-haspopup="menu" aria-expanded={pointSettings?.areaId === area.id} className={`relative z-30 grid size-6 place-items-center rounded transition ${pointSettings?.areaId === area.id || (isCurrent && pointMode) ? 'bg-[#ef4444] text-white shadow-[0_2px_7px_rgba(239,68,68,.25)]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Point settings for ${area.name}`} title="Point settings"><Icon name="points" size={13} /></button>
                   </div>
                   {maskStates[area.id]?.status === 'loading' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]">Generating mask…</small>}
                   {maskReady && <small className={`mt-1 block truncate text-[7px] font-semibold ${areaPoints.length === 4 && !pointsConfirmed ? 'text-[#b46a31]' : 'text-[#568638]'}`}>{selectedProduct ? `${selectedProduct.name} applied` : areaPoints.length === 4 && !pointsConfirmed ? 'Confirm points on area marker' : 'Mask ready'}</small>}
@@ -339,7 +340,7 @@ export default function PointsPanel({
           <div className="ml-auto flex items-center gap-1" aria-label="Bulk area actions preview">
             <span title="Delete selected areas"><button type="button" disabled aria-label="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] disabled:cursor-not-allowed"><Icon name="trash" size={15} /></button></span>
             <span title="Choose product for selected areas"><button type="button" disabled aria-label="Choose product for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] disabled:cursor-not-allowed"><Icon name="products" size={15} /></button></span>
-            <button type="button" onClick={onToggleMultiSelectMode} aria-label="Select mode" aria-pressed={multiSelectMode} title={multiSelectMode ? 'Exit select mode' : 'Enter select mode'} className={`grid size-7 place-items-center rounded-md bg-[#242424] text-white transition hover:bg-black ${multiSelectMode ? 'ring-2 ring-[#ef4444] ring-offset-1' : ''}`}><Icon name="check" size={15} /></button>
+            <button type="button" onClick={onToggleMultiSelectMode} aria-label="Select mode" aria-pressed={multiSelectMode} title={multiSelectMode ? 'Exit select mode' : 'Enter select mode'} className={`grid size-7 place-items-center rounded-md border transition ${multiSelectMode ? 'border-[#242424] bg-[#242424] text-white hover:bg-black' : 'border-[#bcbcbc] bg-white text-[#242424] hover:bg-[#f5f5f5]'}`}><Icon name={multiSelectMode ? 'checkFilled' : 'check'} size={15} /></button>
           </div>
         </div>
       </div>
