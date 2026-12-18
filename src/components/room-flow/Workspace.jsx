@@ -257,18 +257,13 @@ export default function Workspace({ room, onChangeRoom }) {
     }
   }
 
-  const markAreaSelected = (areaId) => {
-    setSelectedAreaIds((current) => multiSelectMode ? [...current.filter((id) => id !== areaId), areaId] : [areaId])
-  }
-
   const toggleMultiSelectMode = () => {
-    if (multiSelectMode) setSelectedAreaIds(activeAreaId ? [activeAreaId] : [])
+    setSelectedAreaIds([])
     setMultiSelectMode(!multiSelectMode)
   }
 
   const selectArea = (area) => {
     clearWorkingCanvas()
-    markAreaSelected(area.id)
     setPointMode(false)
     setPointsEditorAreaId((pointsByArea[area.id] || []).length === 4 && !confirmedPointsByArea[area.id] ? area.id : null)
     setPanel('points')
@@ -289,7 +284,6 @@ export default function Workspace({ room, onChangeRoom }) {
     const areaId = area?.id || activeAreaId
     if (!areaId || maskStates[areaId]?.status !== 'success' || (pointsByArea[areaId] || []).length === 4) return
     clearWorkingCanvas()
-    markAreaSelected(areaId)
     setActiveAreaId(areaId)
     setPanel('points')
     setPointMode(true)
@@ -306,7 +300,6 @@ export default function Workspace({ room, onChangeRoom }) {
 
   const adjustPoints = (area) => {
     if (!(pointsByArea[area.id] || []).length) return
-    markAreaSelected(area.id)
     setActiveAreaId(area.id)
     setPanel('points')
     setPointMode(false)
@@ -334,7 +327,6 @@ export default function Workspace({ room, onChangeRoom }) {
     window.clearTimeout(textureAdjustmentTimersRef.current[area.id])
     delete textureAdjustmentTimersRef.current[area.id]
     clearWorkingCanvas()
-    markAreaSelected(area.id)
     setActiveAreaId(area.id)
     setPointMode(false)
     setPointsEditorAreaId(null)
@@ -881,7 +873,7 @@ export default function Workspace({ room, onChangeRoom }) {
 
       <main className="grid min-h-0 grid-cols-[58px_310px_minmax(0,1fr)] max-lg:grid-cols-[58px_260px_minmax(0,1fr)] max-md:grid-cols-[52px_minmax(0,1fr)]">
         <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="points" label="Surface points" onClick={() => setPanel('points')} /><ActivityButton active={panel === 'products'} icon="products" label={productActivityLabel} disabled={!canUseProducts} onClick={() => { setPointMode(false); setPointsEditorAreaId(null); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
-        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} selectedAreaIds={selectedAreaIds} setSelectedAreaIds={setSelectedAreaIds} multiSelectMode={multiSelectMode} onToggleMultiSelectMode={toggleMultiSelectMode} pointsByArea={pointsByArea} confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onClearAreaSelection={clearAreaSelection} onDeleteArea={deleteArea} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointMode={pointMode} pointsEditorAreaId={pointsEditorAreaId} onStartPoints={startAddingPoints} onAdjustPoints={adjustPoints} onHidePoints={hidePoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
+        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} selectedAreaIds={selectedAreaIds} setSelectedAreaIds={setSelectedAreaIds} multiSelectMode={multiSelectMode} onToggleMultiSelectMode={toggleMultiSelectMode} pointsByArea={pointsByArea} confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointMode={pointMode} pointsEditorAreaId={pointsEditorAreaId} onStartPoints={startAddingPoints} onAdjustPoints={adjustPoints} onHidePoints={hidePoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
         <section className="relative grid min-h-0 min-w-0 grid-rows-[40px_minmax(0,1fr)_58px] bg-[#f3f4f5] bg-[radial-gradient(#d0d0d0_0.7px,transparent_0.7px)] bg-[length:7px_7px]">
           {downloadError && <div className="absolute right-5 top-12 z-50 max-w-xs rounded-lg bg-[#242424] px-4 py-2 text-[9px] font-semibold text-white shadow-lg" role="alert">{downloadError}</div>}
           <div className="flex items-center justify-between px-5 text-[9px] text-[#888]"><span>Workspace / <strong className="text-[#333]">{room.name}</strong></span><div className="flex items-center gap-2"><div className="hidden items-center gap-1 max-md:flex" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomOut" size={15} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-10 rounded bg-white px-1 py-1.5 text-center text-[#333]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomIn" size={15} /></button></div><span className="rounded-full bg-white px-3 py-1 shadow-sm max-md:hidden">{panel === 'points' ? 'Surface areas' : 'Products'}</span></div></div>
