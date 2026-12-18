@@ -325,6 +325,8 @@ export default function Workspace({ room, onChangeRoom }) {
     const areaId = area?.id || activeAreaId
     if (!areaId || pointsEditorAreaId !== areaId) return
     clearWorkingCanvas()
+    clearAreaProduct(areaId)
+    pointEditingSnapshotRef.current = null
     setPointsByArea((current) => ({ ...current, [areaId]: [] }))
     setConfirmedPointsByArea((current) => ({ ...current, [areaId]: false }))
     setPointMode(true)
