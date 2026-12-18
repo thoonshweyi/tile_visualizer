@@ -8,7 +8,7 @@ export default function Icon({ name, size = 19 }) {
     points: <><path d="M6 6h12v12H6z" /><circle cx="6" cy="6" r="2" /><circle cx="18" cy="6" r="2" /><circle cx="18" cy="18" r="2" /><circle cx="6" cy="18" r="2" /></>,
     check: <path d="m4 12 5 5L20 6" />,
     checkFilled: <path d="m9.2 17.8-5.7-5.5 2.1-2.1 3.5 3.4 9.3-9.1 2.1 2.1-11.3 11.2Z" fill="currentColor" stroke="none" />,
-    shieldCheck: <><path d="M12 2.5 20 5v6c0 4.8-3 8-8 10.5C7 19 4 15.8 4 11V5l8-2.5Z" /><path d="m8.5 12 2.3 2.3 4.7-4.7" /></>,
+    verifiedBadge: <><path d="m12 1.5 2.2 1 2.3-.2 1.4 1.9 2.2.9.2 2.4L22 9.2l-.7 2.3.7 2.3-1.7 1.7-.2 2.4-2.2.9-1.4 1.9-2.3-.2-2.2 1-2.2-1-2.3.2-1.4-1.9-2.2-.9-.2-2.4L2 13.8l.7-2.3L2 9.2l1.7-1.7.2-2.4 2.2-.9 1.4-1.9 2.3.2z" fill="currentColor" stroke="none" /><path d="m7.5 11.7 3 3 6-6" stroke="white" strokeWidth="2.4" /></>,
     products: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
     layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
     wall: <><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 10h18M9 4v6m6 0v10M3 15h12" /></>,

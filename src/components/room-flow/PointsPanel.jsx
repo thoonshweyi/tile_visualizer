@@ -208,7 +208,7 @@ export default function PointsPanel({
                     <button type="button" onClick={() => onOpenPerspective(area)} disabled={!maskReady} className={`relative z-30 grid size-6 place-items-center rounded transition ${isCurrent && pointsEditorAreaId === area.id ? 'bg-[#ef4444] text-white shadow-[0_2px_7px_rgba(239,68,68,.25)]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'} disabled:cursor-not-allowed disabled:opacity-40`} aria-label={`Open Perspective Transform for ${area.name}`} title={maskReady ? 'Perspective Transform' : 'Wait for surface mask'}><Icon name="points" size={13} /></button>
                   </div>
                   {maskStates[area.id]?.status === 'loading' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]">Generating mask…</small>}
-                  {maskReady && <small className={`mt-1 block truncate text-[7px] font-semibold ${areaPoints.length === 4 && !pointsConfirmed ? 'text-[#b46a31]' : 'text-[#568638]'}`}>{selectedProduct ? `${selectedProduct.name} applied` : areaPoints.length === 4 && !pointsConfirmed ? 'Open Perspective Transform to confirm' : 'Mask ready'}</small>}
+                  {maskReady && <small className={`mt-1 block truncate text-[7px] font-semibold ${areaPoints.length > 0 && !pointsConfirmed ? 'text-[#b46a31]' : 'text-[#568638]'}`}>{selectedProduct ? `${selectedProduct.name} applied` : areaPoints.length === 4 && !pointsConfirmed ? 'Open Perspective Transform to confirm' : areaPoints.length > 0 && !pointsConfirmed ? `${areaPoints.length}/4 points saved` : 'Mask ready'}</small>}
                   {maskStates[area.id]?.status === 'error' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]" title={maskStates[area.id].error}>Mask failed</small>}
                 </div>
                 {pointsConfirmed && <button type="button" onClick={() => onOpenProducts(area)} className={`relative z-30 min-w-[82px] rounded-full px-3 py-2 text-[8px] font-semibold transition ${selectedProduct ? 'bg-[#f0e5e4] text-[#777] hover:bg-[#eadad8]' : 'bg-black text-white hover:bg-[#222]'}`}>{selectedProduct ? 'Change product' : '+ Select product'}</button>}
@@ -293,10 +293,10 @@ export default function PointsPanel({
         </div>
       </div>
       {editingArea && (
-        <div className="absolute inset-0 z-40 flex flex-col bg-white" role="region" aria-label={`Point mode for ${editingArea.name}`}>
+        <div className="absolute inset-0 z-40 flex flex-col bg-white" role="region" aria-label={`Perspective Transform for ${editingArea.name}`}>
           <div className="flex min-h-[72px] items-center justify-between border-b border-[#e8e8e8] px-4">
-            <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#ef4444]">PERSPECTIVE TRANSFORM</p><h2 className="mt-1 text-sm font-bold">{editingArea.name}</h2></div>
-            <button type="button" onClick={onCancelPointEditing} aria-label="Cancel point editing" title="Cancel" className="grid size-7 place-items-center rounded-full text-lg text-[#777] hover:bg-[#f4f4f4]">×</button>
+            <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#ef4444]">PERSPECTIVE TRANSFORM</p><div className="mt-1 flex items-center gap-1.5">{editingPointCount === 4 && confirmedPointsByArea[editingArea.id] && <span role="img" aria-label="Perspective verified" title="Perspective verified" className="text-[#4f86f7]"><Icon name="verifiedBadge" size={18} /></span>}<h2 className="text-sm font-bold">{editingArea.name}</h2></div></div>
+            <button type="button" onClick={onCancelPointEditing} aria-label="Close Perspective Transform" title="Close" className="grid size-7 place-items-center rounded-full text-lg text-[#777] hover:bg-[#f4f4f4]">×</button>
           </div>
           <div className="flex-1 overflow-y-auto p-4">
             <div className="rounded-xl border border-[#f1d7d5] bg-[#fff8f7] p-3">
@@ -309,7 +309,7 @@ export default function PointsPanel({
             <div className="mt-4 flex items-center justify-between gap-2"><p className="text-[9px] leading-4 text-[#888]">Points and lines are visible on the selected area.</p><button type="button" onClick={() => onResetPoints(editingArea)} disabled={editingPointCount === 0} aria-label="Reset perspective points" title="Reset points" className="grid size-7 shrink-0 place-items-center rounded-md text-[#777] hover:bg-[#fff0ef] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-40"><Icon name="reset" size={15} /></button></div>
           </div>
           <div className="grid grid-cols-2 gap-2 border-t border-[#e8e8e8] bg-white p-3">
-            <button type="button" onClick={onCancelPointEditing} className="h-9 rounded-lg border border-[#d8d8d8] bg-white text-[10px] font-semibold text-[#555] hover:bg-[#f7f7f7]">Cancel</button>
+            <button type="button" onClick={onCancelPointEditing} className="h-9 rounded-lg border border-[#d8d8d8] bg-white text-[10px] font-semibold text-[#555] hover:bg-[#f7f7f7]">Close</button>
             <button type="button" disabled={editingPointCount !== 4} onClick={() => onConfirmPoints(editingArea.id)} className="h-9 rounded-lg bg-[#ef4444] text-[10px] font-bold text-white hover:bg-[#db3838] disabled:cursor-not-allowed disabled:bg-[#d6d6d6]">Done</button>
           </div>
         </div>

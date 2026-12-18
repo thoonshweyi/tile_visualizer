@@ -312,7 +312,7 @@ export default function Workspace({ room, onChangeRoom }) {
 
   const cancelPointEditing = () => {
     const snapshot = pointEditingSnapshotRef.current
-    if (snapshot) {
+    if (snapshot?.confirmed) {
       setPointsByArea((current) => ({ ...current, [snapshot.areaId]: snapshot.points }))
       setConfirmedPointsByArea((current) => ({ ...current, [snapshot.areaId]: snapshot.confirmed }))
     }
@@ -473,6 +473,9 @@ export default function Workspace({ room, onChangeRoom }) {
     event.stopPropagation()
     const nextPoint = getPerspectivePoint(event.clientX, event.clientY, true)
     if (!nextPoint) return
+    const currentPoint = pointsByArea[dragging.areaId]?.[dragging.index]
+    if (currentPoint?.x === nextPoint.x && currentPoint?.y === nextPoint.y) return
+    setConfirmedPointsByArea((current) => ({ ...current, [dragging.areaId]: false }))
     setPointsByArea((current) => ({
       ...current,
       [dragging.areaId]: (current[dragging.areaId] || []).map((point, index) => (
@@ -955,28 +958,14 @@ export default function Workspace({ room, onChangeRoom }) {
 
               {!compareMode && areas.map((area, areaIndex) => {
                 const selected = area.id === activeAreaId
-                const hasFourPoints = (pointsByArea[area.id] || []).length === 4
-                const pointsConfirmed = Boolean(confirmedPointsByArea[area.id] && hasFourPoints)
                 return (
                   <div
                     key={area.id}
                     onClick={(event) => event.stopPropagation()}
                     style={{ left: `${area.x}%`, top: `${area.y}%`, zIndex: 10 + areas.length - areaIndex }}
-                    className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full border-2 border-white px-2.5 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] ${selected ? 'gap-1 bg-[#ef4444] ring-4 ring-[#ef4444]/25' : 'bg-[#242424]/90'}`}
+                    className={`absolute flex -translate-x-1/2 -translate-y-1/2 items-center rounded-full border-2 border-white px-2.5 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.35)] ${selected ? 'bg-[#ef4444] ring-4 ring-[#ef4444]/25' : 'bg-[#242424]/90'}`}
                   >
                     <button type="button" onClick={(event) => { event.stopPropagation(); selectArea(area) }} className="whitespace-nowrap" aria-label={`Select ${area.name}`}>{area.name}</button>
-                    {selected && pointsEditorAreaId !== area.id && (
-                      <button
-                        type="button"
-                        disabled={!hasFourPoints || pointsConfirmed}
-                        onClick={(event) => { event.stopPropagation(); confirmAreaPoints(area.id) }}
-                        aria-label={pointsConfirmed ? `Points confirmed for ${area.name}` : `Confirm points for ${area.name}`}
-                        title={hasFourPoints ? pointsConfirmed ? 'Points confirmed' : 'Confirm points' : 'Add 4 points to confirm'}
-                        className="grid size-4 place-items-center rounded-full disabled:cursor-default"
-                      >
-                        <span className={`grid size-4 place-items-center rounded-full border border-white ${pointsConfirmed ? 'bg-[#1680c9] text-white' : 'bg-white text-[#1680c9]'} ${!hasFourPoints ? 'opacity-50' : ''}`}><Icon name="shieldCheck" size={11} /></span>
-                      </button>
-                    )}
                   </div>
                 )
               })}
