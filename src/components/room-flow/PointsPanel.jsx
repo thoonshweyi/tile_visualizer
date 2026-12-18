@@ -29,8 +29,7 @@ export default function PointsPanel({
   activeAreaId,
   selectedAreaIds,
   setSelectedAreaIds,
-  multiSelectMode,
-  onToggleMultiSelectMode,
+  onToggleAllAreas,
   pointsByArea,
   confirmedPointsByArea,
   selectedProductsByArea,
@@ -78,7 +77,8 @@ export default function PointsPanel({
   ))
   const editingArea = areas.find((area) => area.id === pointsEditorAreaId && area.id === activeAreaId)
   const editingPointCount = editingArea ? (pointsByArea[editingArea.id] || []).length : 0
-  const textureAdjustmentAreaId = multiSelectMode ? selectedAreaIds.at(-1) : activeAreaId
+  const textureAdjustmentAreaId = activeAreaId
+  const allAreasSelected = areas.length > 0 && areas.every((area) => selectedAreaIds.includes(area.id))
   const bulkAdjustment = textureAdjustmentsByArea[selectedAreaIds.at(-1)] || DEFAULT_TEXTURE_ADJUSTMENT
   const bulkDisplayValue = (key, format) => selectedAreaIds.some((id) => (
     (textureAdjustmentsByArea[id] || DEFAULT_TEXTURE_ADJUSTMENT)[key] !== bulkAdjustment[key]
@@ -187,7 +187,7 @@ export default function PointsPanel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {visibleAreas.length === 0 && !isAddingArea && <div className="px-6 py-10 text-center"><span className="mx-auto grid size-11 place-items-center rounded-full bg-[#f3f3f3] text-[#999]"><Icon name="surfaceRoom" size={20} /></span><strong className="mt-3 block text-[10px]">No areas yet</strong><p className="mt-1 text-[8px] leading-4 text-[#999]">Click Add area to mark your first wall or floor.</p></div>}
         {visibleAreas.map((area) => {
-          const selected = multiSelectMode ? selectedAreaIds.includes(area.id) : activeAreaId === area.id
+          const selected = selectedAreaIds.includes(area.id)
           const isCurrent = activeAreaId === area.id
           const showTextureAdjustment = textureAdjustmentAreaId === area.id
           const areaPoints = pointsByArea[area.id] || []
@@ -205,7 +205,7 @@ export default function PointsPanel({
             >
               {dropTarget?.areaId === area.id && <span className={`pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[#ef4444] ${dropTarget.position === 'before' ? 'top-0' : 'bottom-0'}`} />}
               <div className="relative grid min-h-[92px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 p-3">
-                {multiSelectMode && <button type="button" onClick={() => toggleSelectedArea(area.id)} aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${area.name} for multiple areas`} title={`${selected ? 'Deselect' : 'Select'} ${area.name}`} className={`absolute left-2.5 top-2.5 z-30 grid size-5 place-items-center rounded-full transition ${selected ? 'bg-[#ef4444] text-white shadow-[0_2px_6px_rgba(239,68,68,.3)]' : 'bg-white text-[#999] shadow-sm hover:text-[#ef4444]'}`}><Icon name="check" size={12} /></button>}
+                <button type="button" onClick={() => toggleSelectedArea(area.id)} aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${area.name} for multiple areas`} title={`${selected ? 'Deselect' : 'Select'} ${area.name}`} className={`absolute left-2.5 top-2.5 z-30 grid size-5 place-items-center rounded-full transition ${selected ? 'bg-[#ef4444] text-white shadow-[0_2px_6px_rgba(239,68,68,.3)]' : 'bg-white text-[#999] shadow-sm hover:text-[#ef4444]'}`}><Icon name="check" size={12} /></button>
                 <button type="button" onClick={() => onSelectArea(area)} aria-label={`Make ${area.name} current area`} className="absolute inset-0 z-20 cursor-pointer rounded-sm hover:ring-1 hover:ring-inset hover:ring-[#d6d6d6]" title={`Make ${area.name} current area`} />
                 <button type="button" onClick={() => onSelectArea(area)} className={`relative grid size-14 overflow-hidden rounded-sm text-white ${selectedProduct ? 'border border-[#ddd] bg-white' : isCurrent ? 'place-items-center bg-[#ef4444]' : 'place-items-center bg-[#333]'}`}>
                   {selectedProduct ? <><img src={selectedProduct.src} alt={selectedProduct.name} className="size-full object-cover" /><span className="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded bg-[#242424]/85 text-[7px] font-bold text-white">{areas.indexOf(area) + 1}</span></> : <strong className="text-[11px]">{String(areas.indexOf(area) + 1).padStart(2, '0')}</strong>}
@@ -295,12 +295,12 @@ export default function PointsPanel({
       <div className="shrink-0 border-t border-[#e6e6e6] bg-white px-3 py-2 shadow-[0_-6px_18px_rgba(0,0,0,0.04)]">
         <div className="mb-1 flex items-center justify-between text-[8px]"><strong className="text-[#444]">Area actions</strong><span className="tabular-nums text-[#888]">{areas.length}/{MAX_SURFACE_AREAS} areas</span></div>
         <div className="flex items-center gap-1">
-          {multiSelectMode && <span className="text-[8px] font-semibold tabular-nums text-[#ef4444]">{selectedAreaIds.length} selected</span>}
+          <span className="text-[8px] font-semibold tabular-nums text-[#ef4444]">{selectedAreaIds.length} selected</span>
           <div className="ml-auto flex items-center gap-1" aria-label="Bulk area actions">
-            <button type="button" onClick={onDeleteSelectedAreas} disabled={!multiSelectMode || selectedAreaIds.length === 0} aria-label={`Delete ${selectedAreaIds.length} selected areas`} title="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] transition hover:bg-[#fff0ef] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="trash" size={15} /></button>
-            <button type="button" onClick={onOpenProductsForSelectedAreas} disabled={!multiSelectMode || selectedAreaIds.length === 0} aria-label="Select product for selected areas" title="Select product for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] transition hover:bg-[#f4f4f4] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="products" size={15} /></button>
-            <button type="button" onClick={() => setBulkTextureOpen(true)} disabled={!multiSelectMode || selectedAreaIds.length === 0} aria-label="Adjust texture for selected areas" title="Adjust texture for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] transition hover:bg-[#f4f4f4] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="adjust" size={15} /></button>
-            <button type="button" onClick={() => { setBulkTextureOpen(false); onToggleMultiSelectMode() }} aria-label="Select mode" aria-pressed={multiSelectMode} title={multiSelectMode ? 'Exit select mode' : 'Enter select mode'} className={`grid size-7 place-items-center rounded-md border transition ${multiSelectMode ? 'border-[#242424] bg-[#242424] text-white hover:bg-black' : 'border-[#bcbcbc] bg-white text-[#242424] hover:bg-[#f5f5f5]'}`}><Icon name={multiSelectMode ? 'checkFilled' : 'check'} size={15} /></button>
+            <button type="button" onClick={onDeleteSelectedAreas} disabled={selectedAreaIds.length === 0} aria-label={`Delete ${selectedAreaIds.length} selected areas`} title="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] transition hover:bg-[#fff0ef] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="trash" size={15} /></button>
+            <button type="button" onClick={onOpenProductsForSelectedAreas} disabled={selectedAreaIds.length === 0} aria-label="Select product for selected areas" title="Select product for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] transition hover:bg-[#f4f4f4] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="products" size={15} /></button>
+            <button type="button" onClick={() => setBulkTextureOpen(true)} disabled={selectedAreaIds.length === 0} aria-label="Adjust texture for selected areas" title="Adjust texture for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] transition hover:bg-[#f4f4f4] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="adjust" size={15} /></button>
+            <button type="button" onClick={() => { setBulkTextureOpen(false); onToggleAllAreas() }} disabled={areas.length === 0} aria-label={allAreasSelected ? 'Deselect all areas' : 'Select all areas'} aria-pressed={allAreasSelected} title={allAreasSelected ? 'Deselect all areas' : 'Select all areas'} className={`grid size-7 place-items-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-35 ${allAreasSelected ? 'border-[#242424] bg-[#242424] text-white hover:bg-black' : 'border-[#bcbcbc] bg-white text-[#242424] hover:bg-[#f5f5f5]'}`}><Icon name={allAreasSelected ? 'checkFilled' : 'check'} size={15} /></button>
           </div>
         </div>
       </div>
@@ -326,7 +326,7 @@ export default function PointsPanel({
           </div>
         </div>
       )}
-      {bulkTextureOpen && multiSelectMode && selectedAreaIds.length > 0 && (
+      {bulkTextureOpen && selectedAreaIds.length > 0 && (
         <div className="absolute inset-0 z-40 flex flex-col bg-white" role="region" aria-label="Texture adjustment for selected areas">
           <div className="flex min-h-[72px] items-center justify-between border-b border-[#e8e8e8] px-4">
             <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#ef4444]">TEXTURE ADJUSTMENT</p><h2 className="mt-1 text-sm font-bold">{selectedAreaIds.length} selected areas</h2></div>

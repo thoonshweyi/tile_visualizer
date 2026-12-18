@@ -38,7 +38,6 @@ export default function Workspace({ room, onChangeRoom }) {
   const [selectedAreaIds, setSelectedAreaIds] = useState([])
   const [bulkProductAreaIds, setBulkProductAreaIds] = useState(null)
   const [isBulkApplying, setIsBulkApplying] = useState(false)
-  const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [maskStates, setMaskStates] = useState({})
   const [pointsByArea, setPointsByArea] = useState({})
   const [confirmedPointsByArea, setConfirmedPointsByArea] = useState({})
@@ -272,9 +271,12 @@ export default function Workspace({ room, onChangeRoom }) {
     }
   }
 
-  const toggleMultiSelectMode = () => {
-    setSelectedAreaIds([])
-    setMultiSelectMode(!multiSelectMode)
+  const toggleAllAreas = () => {
+    setSelectedAreaIds((current) => (
+      areas.length > 0 && areas.every((area) => current.includes(area.id))
+        ? []
+        : areas.map((area) => area.id)
+    ))
   }
 
   const selectArea = (area) => {
@@ -361,7 +363,7 @@ export default function Workspace({ room, onChangeRoom }) {
   }
 
   const openProductsForSelectedAreas = () => {
-    if (!multiSelectMode || selectedAreaIds.length === 0) return
+    if (selectedAreaIds.length === 0) return
     const selectedAreas = selectedAreaIds.map((id) => areas.find((area) => area.id === id)).filter(Boolean)
     const incompleteAreas = selectedAreas.filter((area) => (
       (pointsByArea[area.id] || []).length !== 4 || !confirmedPointsByArea[area.id]
@@ -1026,8 +1028,8 @@ export default function Workspace({ room, onChangeRoom }) {
           {panel === 'points' ? (
             <PointsPanel
               areas={areas} activeAreaId={activeAreaId} selectedAreaIds={selectedAreaIds}
-              setSelectedAreaIds={setSelectedAreaIds} multiSelectMode={multiSelectMode}
-              onToggleMultiSelectMode={toggleMultiSelectMode} pointsByArea={pointsByArea}
+              setSelectedAreaIds={setSelectedAreaIds} onToggleAllAreas={toggleAllAreas}
+              pointsByArea={pointsByArea}
               confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea}
               textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea}
               onDeleteArea={deleteArea} onDeleteSelectedAreas={deleteSelectedAreas}
