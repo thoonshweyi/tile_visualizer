@@ -6,6 +6,7 @@ export default function Icon({ name, size = 19 }) {
     share: <><circle cx="18" cy="5" r="2" /><circle cx="6" cy="12" r="2" /><circle cx="18" cy="19" r="2" /><path d="m8 11 8-5M8 13l8 5" /></>,
     plus: <path d="M12 5v14M5 12h14" />,
     points: <><path d="M6 6h12v12H6z" /><circle cx="6" cy="6" r="2" /><circle cx="18" cy="6" r="2" /><circle cx="18" cy="18" r="2" /><circle cx="6" cy="18" r="2" /></>,
+    check: <path d="m4 12 5 5L20 6" />,
     products: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
     layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
     wall: <><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 10h18M9 4v6m6 0v10M3 15h12" /></>,
@@ -23,6 +24,14 @@ export default function Icon({ name, size = 19 }) {
     edit: <><path d="m4 20 4.2-1 10.6-10.6a2.1 2.1 0 0 0-3-3L5.2 16 4 20Z" /><path d="m14.5 6.7 3 3" /></>,
     trash: <><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13" /><path d="M10 11v5M14 11v5" /></>,
     grip: <><circle cx="8" cy="6" r="1" fill="currentColor" stroke="none" /><circle cx="16" cy="6" r="1" fill="currentColor" stroke="none" /><circle cx="8" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="16" cy="12" r="1" fill="currentColor" stroke="none" /><circle cx="8" cy="18" r="1" fill="currentColor" stroke="none" /><circle cx="16" cy="18" r="1" fill="currentColor" stroke="none" /></>,
+    pointer: <>
+      <rect x="2.7" y="1.2" width="5.1" height="2.15" rx="1.05" fill="currentColor" stroke="none" />
+      <rect x="9.45" y="1.2" width="5.1" height="2.15" rx="1.05" fill="currentColor" stroke="none" />
+      <rect x="16.2" y="1.2" width="5.1" height="2.15" rx="1.05" fill="currentColor" stroke="none" />
+      <rect x="10.15" y="4.85" width="3.7" height="8.1" rx="1.85" fill="currentColor" stroke="none" />
+      <path fill="currentColor" stroke="none" d="M7.5 13.1c0-.7 1.1-1.3 2.6-1.3h6.1c2.3 0 4.2 1.4 4 3.4-.3 2.6-1.7 4.6-3.6 5.7-1.6.9-3.4 1.3-5.1 1.1-2.5-.2-4.6-1.7-5.5-3.9-.5-1.2-.7-2.5-.3-3.6.3-.8.9-1.4 1.8-1.4z" />
+      <path fill="currentColor" stroke="none" d="M9.2 12.7c-.4.5-1.8 1.2-3.4 1.5-1.8.35-3.3 1.25-3.4 2.5-.15 1.35.9 2.4 2.6 2.2 1.7-.15 3.2-.95 4-2.15.55-.8.7-1.9.35-2.9-.25-.7-.55-1.15-1.15-1.15z" />
+    </>,
   }
 
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>

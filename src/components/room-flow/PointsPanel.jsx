@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { normalizeAreaName } from './flowUtils'
-import { DEFAULT_TEXTURE_ADJUSTMENT, SURFACE_TYPES } from './flowData'
+import { DEFAULT_TEXTURE_ADJUSTMENT, MAX_SURFACE_AREAS, SURFACE_TYPES } from './flowData'
 import Icon from './Icon'
 
 function TextureSlider({ label, value, displayValue, min, max, step, onChange }) {
@@ -28,11 +28,14 @@ function TextureSlider({ label, value, displayValue, min, max, step, onChange })
 export default function PointsPanel({
   areas,
   activeAreaId,
+  selectedAreaIds,
+  setSelectedAreaIds,
   pointsByArea,
   confirmedPointsByArea,
   selectedProductsByArea,
   textureAdjustmentsByArea,
   onSelectArea,
+  onClearAreaSelection,
   onDeleteArea,
   onUpdateArea,
   onReorderArea,
@@ -66,7 +69,7 @@ export default function PointsPanel({
   const pointSettingsRef = useRef(null)
   const pointSettingsTriggerRef = useRef(null)
   const visibleAreas = filter === 'All' ? areas : areas.filter((area) => area.type === filter)
-  const areaLimitReached = areas.length >= 6
+  const areaLimitReached = areas.length >= MAX_SURFACE_AREAS
   const duplicateName = Boolean(draftName.trim()) && areas.some((area) => normalizeAreaName(area.name) === normalizeAreaName(draftName))
   const duplicateEditName = Boolean(editName.trim()) && areas.some((area) => (
     area.id !== editingAreaId
@@ -76,6 +79,17 @@ export default function PointsPanel({
   const pointSettingsCount = pointSettingsArea ? (pointsByArea[pointSettingsArea.id] || []).length : 0
   const pointSettingsEditing = pointSettingsArea?.id === activeAreaId && pointsEditorAreaId === activeAreaId
   const pointSettingsAwaitingConfirmation = pointSettingsEditing && pointSettingsCount === 4 && !confirmedPointsByArea[pointSettingsArea.id]
+  const textureAdjustmentAreaId = selectedAreaIds.at(-1)
+
+  const toggleSelectedArea = (areaId) => {
+    const nextSelectedAreaIds = selectedAreaIds.includes(areaId)
+      ? selectedAreaIds.filter((id) => id !== areaId)
+      : [...selectedAreaIds, areaId]
+    setSelectedAreaIds(nextSelectedAreaIds)
+    const lastArea = areas.find((area) => area.id === nextSelectedAreaIds.at(-1))
+    if (lastArea) onSelectArea(lastArea)
+    else onClearAreaSelection()
+  }
 
   useEffect(() => {
     if (!pointSettings) return undefined
@@ -207,7 +221,8 @@ export default function PointsPanel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {visibleAreas.length === 0 && !isAddingArea && <div className="px-6 py-10 text-center"><span className="mx-auto grid size-11 place-items-center rounded-full bg-[#f3f3f3] text-[#999]"><Icon name="points" size={20} /></span><strong className="mt-3 block text-[10px]">No areas yet</strong><p className="mt-1 text-[8px] leading-4 text-[#999]">Click Add area to mark your first wall or floor.</p></div>}
         {visibleAreas.map((area) => {
-          const selected = activeAreaId === area.id
+          const selected = selectedAreaIds.includes(area.id)
+          const showTextureAdjustment = textureAdjustmentAreaId === area.id
           const areaPoints = pointsByArea[area.id] || []
           const pointsConfirmed = Boolean(confirmedPointsByArea[area.id] && areaPoints.length === 4)
           const selectedProduct = selectedProductsByArea[area.id]
@@ -222,23 +237,25 @@ export default function PointsPanel({
               className={`relative border-b border-[#ededed] transition-opacity ${draggedAreaId === area.id ? 'opacity-45' : 'opacity-100'} ${selected ? 'bg-[#fff0ef]' : 'bg-white hover:bg-[#fafafa]'}`}
             >
               {dropTarget?.areaId === area.id && <span className={`pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[#ef4444] ${dropTarget.position === 'before' ? 'top-0' : 'bottom-0'}`} />}
-              <div className="grid min-h-[92px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 p-3">
+              <div className="relative grid min-h-[92px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 p-3">
+                <span aria-hidden="true" className={`pointer-events-none absolute left-2.5 top-2.5 z-10 grid size-5 place-items-center rounded-full ${selected ? 'bg-[#ef4444] text-white shadow-[0_2px_6px_rgba(239,68,68,.3)]' : 'bg-white/90 text-[#bbb] shadow-sm'}`}><Icon name="check" size={12} /></span>
+                <button type="button" onClick={() => toggleSelectedArea(area.id)} aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${area.name}`} className="absolute inset-0 z-20 cursor-pointer rounded-sm hover:ring-1 hover:ring-inset hover:ring-[#ef4444]/40" title={`${selected ? 'Deselect' : 'Select'} ${area.name}`} />
                 <button type="button" onClick={() => onSelectArea(area)} className={`relative grid size-14 overflow-hidden rounded-sm text-white ${selectedProduct ? 'border border-[#ddd] bg-white' : selected ? 'place-items-center bg-[#ef4444]' : 'place-items-center bg-[#333]'}`}>
                   {selectedProduct ? <><img src={selectedProduct.src} alt={selectedProduct.name} className="size-full object-cover" /><span className="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded bg-[#242424]/85 text-[7px] font-bold text-white">{areas.indexOf(area) + 1}</span></> : <strong className="text-[11px]">{String(areas.indexOf(area) + 1).padStart(2, '0')}</strong>}
                 </button>
                 <div className="min-w-0 self-stretch py-0.5">
                   <button type="button" onClick={() => onSelectArea(area)} className="block w-full min-w-0 text-left"><strong className="block truncate text-[11px]">{area.name}</strong><small className="mt-1 flex items-center gap-1 text-[8px] text-[#999]"><Icon name={SURFACE_TYPES.find((type) => type.value === area.type)?.icon || 'points'} size={11} /> {area.type} · {areaPoints.length}/4</small></button>
                   <div className="mt-1.5 flex items-center gap-0.5">
-                    <button type="button" draggable onDragStart={(event) => handleLayerDragStart(event, area.id)} onDragEnd={finishLayerDrag} className="grid size-6 cursor-grab place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444] active:cursor-grabbing" aria-label={`Reorder layer ${area.name}`} title="Drag to reorder layer"><Icon name="grip" size={14} /></button>
-                    <button type="button" onClick={() => onDeleteArea(area.id)} className="grid size-6 place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444]" aria-label={`Delete ${area.name}`} title="Delete area"><Icon name="trash" size={13} /></button>
-                    <button type="button" onClick={() => startEditingArea(area)} className={`grid size-6 place-items-center rounded transition ${editingAreaId === area.id ? 'bg-white text-[#ef4444]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Edit ${area.name}`} title="Edit area"><Icon name="edit" size={13} /></button>
-                    <button type="button" onClick={(event) => togglePointSettings(event, area.id)} aria-haspopup="menu" aria-expanded={pointSettings?.areaId === area.id} className={`grid size-6 place-items-center rounded transition ${pointSettings?.areaId === area.id || (selected && pointMode) ? 'bg-[#ef4444] text-white shadow-[0_2px_7px_rgba(239,68,68,.25)]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Point settings for ${area.name}`} title="Point settings"><Icon name="points" size={13} /></button>
+                    <button type="button" draggable onDragStart={(event) => handleLayerDragStart(event, area.id)} onDragEnd={finishLayerDrag} className="relative z-30 grid size-6 cursor-grab place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444] active:cursor-grabbing" aria-label={`Reorder layer ${area.name}`} title="Drag to reorder layer"><Icon name="grip" size={14} /></button>
+                    <button type="button" onClick={() => onDeleteArea(area.id)} className="relative z-30 grid size-6 place-items-center rounded text-[#888] transition hover:bg-white hover:text-[#ef4444]" aria-label={`Delete ${area.name}`} title="Delete area"><Icon name="trash" size={13} /></button>
+                    <button type="button" onClick={() => startEditingArea(area)} className={`relative z-30 grid size-6 place-items-center rounded transition ${editingAreaId === area.id ? 'bg-white text-[#ef4444]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Edit ${area.name}`} title="Edit area"><Icon name="edit" size={13} /></button>
+                    <button type="button" onClick={(event) => togglePointSettings(event, area.id)} aria-haspopup="menu" aria-expanded={pointSettings?.areaId === area.id} className={`relative z-30 grid size-6 place-items-center rounded transition ${pointSettings?.areaId === area.id || (selected && pointMode) ? 'bg-[#ef4444] text-white shadow-[0_2px_7px_rgba(239,68,68,.25)]' : 'text-[#888] hover:bg-white hover:text-[#ef4444]'}`} aria-label={`Point settings for ${area.name}`} title="Point settings"><Icon name="points" size={13} /></button>
                   </div>
                   {maskStates[area.id]?.status === 'loading' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]">Generating mask…</small>}
                   {maskReady && <small className={`mt-1 block truncate text-[7px] font-semibold ${areaPoints.length === 4 && !pointsConfirmed ? 'text-[#b46a31]' : 'text-[#568638]'}`}>{selectedProduct ? `${selectedProduct.name} applied` : areaPoints.length === 4 && !pointsConfirmed ? 'Confirm points on area marker' : 'Mask ready'}</small>}
                   {maskStates[area.id]?.status === 'error' && <small className="mt-1 block truncate text-[7px] font-semibold text-[#ef4444]" title={maskStates[area.id].error}>Mask failed</small>}
                 </div>
-                {pointsConfirmed && <button type="button" onClick={() => onOpenProducts(area)} className={`min-w-[82px] rounded-full px-3 py-2 text-[8px] font-semibold transition ${selectedProduct ? 'bg-[#f0e5e4] text-[#777] hover:bg-[#eadad8]' : 'bg-black text-white hover:bg-[#222]'}`}>{selectedProduct ? 'Change product' : '+ Select product'}</button>}
+                {pointsConfirmed && <button type="button" onClick={() => onOpenProducts(area)} className={`relative z-30 min-w-[82px] rounded-full px-3 py-2 text-[8px] font-semibold transition ${selectedProduct ? 'bg-[#f0e5e4] text-[#777] hover:bg-[#eadad8]' : 'bg-black text-white hover:bg-[#222]'}`}>{selectedProduct ? 'Change product' : '+ Select product'}</button>}
               </div>
               {editingAreaId === area.id && (
                 <div className="border-t border-[#f1cfcc] bg-[#fff8f7] px-3 pb-3 pt-3">
@@ -286,7 +303,7 @@ export default function PointsPanel({
                   </form>
                 </div>
               )}
-              {selected && selectedProduct && areaPoints.length === 4 && (
+              {showTextureAdjustment && selectedProduct && areaPoints.length === 4 && (
                 <div className="border-t border-[#f1cfcc] px-3 pb-3 pt-2.5">
                   <div className="mb-2.5 flex items-center justify-between">
                     <div>
@@ -308,7 +325,17 @@ export default function PointsPanel({
           )
         })}
       </div>
-      <div className="m-4 rounded-xl bg-[#f5f5f5] p-3 text-[9px] leading-4 text-[#777]"><span className="flex items-center justify-between"><strong className="text-[#333]">Surface areas</strong><b className="text-[#ef4444]">{areas.length}/6</b></span><span className="mt-1 block">Drag the grip to reorder layers. The top area appears in front.</span></div>
+      <div className="shrink-0 border-t border-[#e6e6e6] bg-white px-3 py-2 shadow-[0_-6px_18px_rgba(0,0,0,0.04)]">
+        <div className="mb-1 flex items-center justify-between text-[8px]"><strong className="text-[#444]">Area actions</strong><span className="tabular-nums text-[#888]">{areas.length}/{MAX_SURFACE_AREAS} areas</span></div>
+        <div className="flex items-center gap-1">
+          <span className="text-[8px] font-semibold tabular-nums text-[#ef4444]">{selectedAreaIds.length} selected</span>
+          <div className="ml-auto flex items-center gap-1" aria-label="Bulk area actions preview">
+            <span title="Delete selected areas"><button type="button" disabled aria-label="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] disabled:cursor-not-allowed"><Icon name="trash" size={15} /></button></span>
+            <span title="Choose product for selected areas"><button type="button" disabled aria-label="Choose product for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] disabled:cursor-not-allowed"><Icon name="products" size={15} /></button></span>
+            <span title="Apply product to selected areas"><button type="button" disabled aria-label="Apply product to selected areas" className="grid size-7 place-items-center rounded-md bg-[#242424] text-white disabled:cursor-not-allowed"><Icon name="check" size={15} /></button></span>
+          </div>
+        </div>
+      </div>
       {pointSettingsArea && createPortal(
         <div ref={pointSettingsRef} role="menu" aria-label={`Point settings for ${pointSettingsArea.name}`} style={{ left: pointSettings.left, top: pointSettings.top }} className="fixed z-[100] w-[208px] rounded-xl border border-[#ece7e6] bg-white p-1.5 shadow-[0_14px_35px_rgba(34,28,28,.16)]">
           <div className="flex items-center justify-between border-b border-[#f0eceb] px-2 py-1.5">

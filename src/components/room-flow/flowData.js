@@ -29,6 +29,8 @@ export const PRODUCTS = [
   { id: 'pearl', name: 'Pearl Stone', sku: '602547', size: '600 × 600 mm', src: tile06 },
 ]
 
+export const MAX_SURFACE_AREAS = 12
+
 export const DEFAULT_TEXTURE_ADJUSTMENT = {
   scale: 1,
   rotation: 0,
