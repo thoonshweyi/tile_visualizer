@@ -343,45 +343,57 @@ export default function Workspace({ room, onChangeRoom }) {
     setPanel('products')
   }
 
-  const deleteArea = (areaId) => {
-    const remainingSelectedIds = selectedAreaIds.filter((id) => id !== areaId)
-    setSelectedAreaIds(remainingSelectedIds)
-    if (maskRequestRef.current?.areaId === areaId) {
+  const deleteAreas = (areaIds) => {
+    const idsToDelete = new Set(areaIds.filter((id) => areas.some((area) => area.id === id)))
+    if (!idsToDelete.size) return
+    const remainingAreas = areas.filter((area) => !idsToDelete.has(area.id))
+    setSelectedAreaIds((current) => current.filter((id) => !idsToDelete.has(id)))
+    if (idsToDelete.has(maskRequestRef.current?.areaId)) {
       maskRequestRef.current.controller.abort()
       maskRequestRef.current = null
     }
-    const maskState = maskStates[areaId]
-    const urlsToRelease = [maskState?.url, maskState?.maskSource]
-    urlsToRelease.forEach((url) => {
-      if (url && maskObjectUrlsRef.current.has(url)) {
-        URL.revokeObjectURL(url)
-        maskObjectUrlsRef.current.delete(url)
-      }
+    idsToDelete.forEach((areaId) => {
+      const maskState = maskStates[areaId]
+      const urlsToRelease = [maskState?.url, maskState?.maskSource]
+      urlsToRelease.forEach((url) => {
+        if (url && maskObjectUrlsRef.current.has(url)) {
+          URL.revokeObjectURL(url)
+          maskObjectUrlsRef.current.delete(url)
+        }
+      })
+      clearAreaProduct(areaId)
     })
-    setAreas((current) => current.filter((area) => area.id !== areaId))
+    setAreas(remainingAreas)
     setMaskStates((current) => {
       const next = { ...current }
-      delete next[areaId]
+      idsToDelete.forEach((id) => { delete next[id] })
       return next
     })
     setPointsByArea((current) => {
       const next = { ...current }
-      delete next[areaId]
+      idsToDelete.forEach((id) => { delete next[id] })
       return next
     })
     setConfirmedPointsByArea((current) => {
       const next = { ...current }
-      delete next[areaId]
+      idsToDelete.forEach((id) => { delete next[id] })
       return next
     })
-    clearAreaProduct(areaId)
-    if (pointsEditorAreaId === areaId) setPointsEditorAreaId(null)
-    if (activeAreaId === areaId) {
-      const nextArea = areas.find((area) => area.id === remainingSelectedIds.at(-1))
+    if (idsToDelete.has(pointEditingSnapshotRef.current?.areaId)) pointEditingSnapshotRef.current = null
+    if (idsToDelete.has(pointsEditorAreaId)) {
+      setPointsEditorAreaId(null)
+      setPointMode(false)
+    }
+    if (idsToDelete.has(activeAreaId)) {
+      const previousIndex = areas.findIndex((area) => area.id === activeAreaId)
+      const nextArea = remainingAreas[Math.min(previousIndex, remainingAreas.length - 1)]
       if (nextArea) selectArea(nextArea)
       else clearAreaSelection()
     }
   }
+
+  const deleteArea = (areaId) => deleteAreas([areaId])
+  const deleteSelectedAreas = () => deleteAreas(selectedAreaIds)
 
   const updateArea = (areaId, updates) => {
     setAreas((current) => current.map((area) => (
@@ -883,7 +895,7 @@ export default function Workspace({ room, onChangeRoom }) {
 
       <main className="grid min-h-0 grid-cols-[58px_310px_minmax(0,1fr)] max-lg:grid-cols-[58px_260px_minmax(0,1fr)] max-md:grid-cols-[52px_minmax(0,1fr)]">
         <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="points" label="Surface points" onClick={() => setPanel('points')} /><ActivityButton active={panel === 'products'} icon="products" label={productActivityLabel} disabled={!canUseProducts} onClick={() => { setPointMode(false); setPointsEditorAreaId(null); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
-        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} selectedAreaIds={selectedAreaIds} setSelectedAreaIds={setSelectedAreaIds} multiSelectMode={multiSelectMode} onToggleMultiSelectMode={toggleMultiSelectMode} pointsByArea={pointsByArea} confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointsEditorAreaId={pointsEditorAreaId} onOpenPerspective={openPerspectiveTransform} onCancelPointEditing={cancelPointEditing} onConfirmPoints={confirmAreaPoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
+        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} selectedAreaIds={selectedAreaIds} setSelectedAreaIds={setSelectedAreaIds} multiSelectMode={multiSelectMode} onToggleMultiSelectMode={toggleMultiSelectMode} pointsByArea={pointsByArea} confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onDeleteSelectedAreas={deleteSelectedAreas} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointsEditorAreaId={pointsEditorAreaId} onOpenPerspective={openPerspectiveTransform} onCancelPointEditing={cancelPointEditing} onConfirmPoints={confirmAreaPoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
         <section className="relative grid min-h-0 min-w-0 grid-rows-[40px_minmax(0,1fr)_58px] bg-[#f3f4f5] bg-[radial-gradient(#d0d0d0_0.7px,transparent_0.7px)] bg-[length:7px_7px]">
           {downloadError && <div className="absolute right-5 top-12 z-50 max-w-xs rounded-lg bg-[#242424] px-4 py-2 text-[9px] font-semibold text-white shadow-lg" role="alert">{downloadError}</div>}
           <div className="flex items-center justify-between px-5 text-[9px] text-[#888]"><span>Workspace / <strong className="text-[#333]">{room.name}</strong></span><div className="flex items-center gap-2"><div className="hidden items-center gap-1 max-md:flex" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomOut" size={15} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-10 rounded bg-white px-1 py-1.5 text-center text-[#333]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomIn" size={15} /></button></div><span className="rounded-full bg-white px-3 py-1 shadow-sm max-md:hidden">{panel === 'points' ? 'Surface areas' : 'Products'}</span></div></div>

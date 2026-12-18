@@ -37,6 +37,7 @@ export default function PointsPanel({
   textureAdjustmentsByArea,
   onSelectArea,
   onDeleteArea,
+  onDeleteSelectedAreas,
   onUpdateArea,
   onReorderArea,
   onOpenProducts,
@@ -285,8 +286,8 @@ export default function PointsPanel({
         <div className="mb-1 flex items-center justify-between text-[8px]"><strong className="text-[#444]">Area actions</strong><span className="tabular-nums text-[#888]">{areas.length}/{MAX_SURFACE_AREAS} areas</span></div>
         <div className="flex items-center gap-1">
           <span className="text-[8px] font-semibold tabular-nums text-[#ef4444]">{multiSelectMode ? `${selectedAreaIds.length} selected` : 'Select mode off'}</span>
-          <div className="ml-auto flex items-center gap-1" aria-label="Bulk area actions preview">
-            <span title="Delete selected areas"><button type="button" disabled aria-label="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] disabled:cursor-not-allowed"><Icon name="trash" size={15} /></button></span>
+          <div className="ml-auto flex items-center gap-1" aria-label="Bulk area actions">
+            <button type="button" onClick={onDeleteSelectedAreas} disabled={!multiSelectMode || selectedAreaIds.length === 0} aria-label={`Delete ${selectedAreaIds.length} selected areas`} title="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] transition hover:bg-[#fff0ef] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="trash" size={15} /></button>
             <span title="Choose product for selected areas"><button type="button" disabled aria-label="Choose product for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] disabled:cursor-not-allowed"><Icon name="products" size={15} /></button></span>
             <button type="button" onClick={onToggleMultiSelectMode} aria-label="Select mode" aria-pressed={multiSelectMode} title={multiSelectMode ? 'Exit select mode' : 'Enter select mode'} className={`grid size-7 place-items-center rounded-md border transition ${multiSelectMode ? 'border-[#242424] bg-[#242424] text-white hover:bg-black' : 'border-[#bcbcbc] bg-white text-[#242424] hover:bg-[#f5f5f5]'}`}><Icon name={multiSelectMode ? 'checkFilled' : 'check'} size={15} /></button>
           </div>
