@@ -7,6 +7,7 @@ export default function Icon({ name, size = 19 }) {
     plus: <path d="M12 5v14M5 12h14" />,
     points: <><path d="M6 6h12v12H6z" /><circle cx="6" cy="6" r="2" /><circle cx="18" cy="6" r="2" /><circle cx="18" cy="18" r="2" /><circle cx="6" cy="18" r="2" /></>,
     check: <path d="m4 12 5 5L20 6" />,
+    shieldCheck: <><path d="M12 2.5 20 5v6c0 4.8-3 8-8 10.5C7 19 4 15.8 4 11V5l8-2.5Z" /><path d="m8.5 12 2.3 2.3 4.7-4.7" /></>,
     products: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
     layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>,
     wall: <><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 10h18M9 4v6m6 0v10M3 15h12" /></>,

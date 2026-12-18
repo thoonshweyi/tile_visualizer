@@ -30,6 +30,8 @@ export default function PointsPanel({
   activeAreaId,
   selectedAreaIds,
   setSelectedAreaIds,
+  multiSelectMode,
+  onToggleMultiSelectMode,
   pointsByArea,
   confirmedPointsByArea,
   selectedProductsByArea,
@@ -79,9 +81,14 @@ export default function PointsPanel({
   const pointSettingsCount = pointSettingsArea ? (pointsByArea[pointSettingsArea.id] || []).length : 0
   const pointSettingsEditing = pointSettingsArea?.id === activeAreaId && pointsEditorAreaId === activeAreaId
   const pointSettingsAwaitingConfirmation = pointSettingsEditing && pointSettingsCount === 4 && !confirmedPointsByArea[pointSettingsArea.id]
-  const textureAdjustmentAreaId = selectedAreaIds.at(-1)
+  const textureAdjustmentAreaId = multiSelectMode ? selectedAreaIds.at(-1) : activeAreaId
 
   const toggleSelectedArea = (areaId) => {
+    if (!multiSelectMode) {
+      const area = areas.find((item) => item.id === areaId)
+      if (area) onSelectArea(area)
+      return
+    }
     const nextSelectedAreaIds = selectedAreaIds.includes(areaId)
       ? selectedAreaIds.filter((id) => id !== areaId)
       : [...selectedAreaIds, areaId]
@@ -221,7 +228,7 @@ export default function PointsPanel({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {visibleAreas.length === 0 && !isAddingArea && <div className="px-6 py-10 text-center"><span className="mx-auto grid size-11 place-items-center rounded-full bg-[#f3f3f3] text-[#999]"><Icon name="points" size={20} /></span><strong className="mt-3 block text-[10px]">No areas yet</strong><p className="mt-1 text-[8px] leading-4 text-[#999]">Click Add area to mark your first wall or floor.</p></div>}
         {visibleAreas.map((area) => {
-          const selected = selectedAreaIds.includes(area.id)
+          const selected = multiSelectMode ? selectedAreaIds.includes(area.id) : activeAreaId === area.id
           const showTextureAdjustment = textureAdjustmentAreaId === area.id
           const areaPoints = pointsByArea[area.id] || []
           const pointsConfirmed = Boolean(confirmedPointsByArea[area.id] && areaPoints.length === 4)
@@ -238,8 +245,8 @@ export default function PointsPanel({
             >
               {dropTarget?.areaId === area.id && <span className={`pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-[#ef4444] ${dropTarget.position === 'before' ? 'top-0' : 'bottom-0'}`} />}
               <div className="relative grid min-h-[92px] grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 p-3">
-                <span aria-hidden="true" className={`pointer-events-none absolute left-2.5 top-2.5 z-10 grid size-5 place-items-center rounded-full ${selected ? 'bg-[#ef4444] text-white shadow-[0_2px_6px_rgba(239,68,68,.3)]' : 'bg-white/90 text-[#bbb] shadow-sm'}`}><Icon name="check" size={12} /></span>
-                <button type="button" onClick={() => toggleSelectedArea(area.id)} aria-pressed={selected} aria-label={`${selected ? 'Deselect' : 'Select'} ${area.name}`} className="absolute inset-0 z-20 cursor-pointer rounded-sm hover:ring-1 hover:ring-inset hover:ring-[#ef4444]/40" title={`${selected ? 'Deselect' : 'Select'} ${area.name}`} />
+                {multiSelectMode && <span aria-hidden="true" className={`pointer-events-none absolute left-2.5 top-2.5 z-10 grid size-5 place-items-center rounded-full ${selected ? 'bg-[#ef4444] text-white shadow-[0_2px_6px_rgba(239,68,68,.3)]' : 'bg-white/90 text-[#bbb] shadow-sm'}`}><Icon name="check" size={12} /></span>}
+                <button type="button" onClick={() => toggleSelectedArea(area.id)} aria-pressed={selected} aria-label={multiSelectMode ? `${selected ? 'Deselect' : 'Select'} ${area.name}` : `Open ${area.name}`} className="absolute inset-0 z-20 cursor-pointer rounded-sm hover:ring-1 hover:ring-inset hover:ring-[#ef4444]/40" title={multiSelectMode ? `${selected ? 'Deselect' : 'Select'} ${area.name}` : `Open ${area.name}`} />
                 <button type="button" onClick={() => onSelectArea(area)} className={`relative grid size-14 overflow-hidden rounded-sm text-white ${selectedProduct ? 'border border-[#ddd] bg-white' : selected ? 'place-items-center bg-[#ef4444]' : 'place-items-center bg-[#333]'}`}>
                   {selectedProduct ? <><img src={selectedProduct.src} alt={selectedProduct.name} className="size-full object-cover" /><span className="absolute bottom-0.5 right-0.5 grid size-4 place-items-center rounded bg-[#242424]/85 text-[7px] font-bold text-white">{areas.indexOf(area) + 1}</span></> : <strong className="text-[11px]">{String(areas.indexOf(area) + 1).padStart(2, '0')}</strong>}
                 </button>
@@ -328,11 +335,11 @@ export default function PointsPanel({
       <div className="shrink-0 border-t border-[#e6e6e6] bg-white px-3 py-2 shadow-[0_-6px_18px_rgba(0,0,0,0.04)]">
         <div className="mb-1 flex items-center justify-between text-[8px]"><strong className="text-[#444]">Area actions</strong><span className="tabular-nums text-[#888]">{areas.length}/{MAX_SURFACE_AREAS} areas</span></div>
         <div className="flex items-center gap-1">
-          <span className="text-[8px] font-semibold tabular-nums text-[#ef4444]">{selectedAreaIds.length} selected</span>
+          <span className="text-[8px] font-semibold tabular-nums text-[#ef4444]">{multiSelectMode ? `${selectedAreaIds.length} selected` : 'Select mode off'}</span>
           <div className="ml-auto flex items-center gap-1" aria-label="Bulk area actions preview">
             <span title="Delete selected areas"><button type="button" disabled aria-label="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] disabled:cursor-not-allowed"><Icon name="trash" size={15} /></button></span>
             <span title="Choose product for selected areas"><button type="button" disabled aria-label="Choose product for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] disabled:cursor-not-allowed"><Icon name="products" size={15} /></button></span>
-            <span title="Apply product to selected areas"><button type="button" disabled aria-label="Apply product to selected areas" className="grid size-7 place-items-center rounded-md bg-[#242424] text-white disabled:cursor-not-allowed"><Icon name="check" size={15} /></button></span>
+            <button type="button" onClick={onToggleMultiSelectMode} aria-label="Select mode" aria-pressed={multiSelectMode} title={multiSelectMode ? 'Exit select mode' : 'Enter select mode'} className={`grid size-7 place-items-center rounded-md bg-[#242424] text-white transition hover:bg-black ${multiSelectMode ? 'ring-2 ring-[#ef4444] ring-offset-1' : ''}`}><Icon name="check" size={15} /></button>
           </div>
         </div>
       </div>
