@@ -26,6 +26,10 @@ export default function Workspace({ room, onChangeRoom }) {
   const maskRequestRef = useRef(null)
   const maskObjectUrlsRef = useRef(new Set())
   const textureAdjustmentTimersRef = useRef({})
+  const textureAdjustmentsByAreaRef = useRef({})
+  const bulkTextureTimerRef = useRef(null)
+  const bulkTextureVersionRef = useRef(0)
+  const bulkTextureQueueRef = useRef(Promise.resolve())
   const applyRequestRef = useRef(0)
   const applyVersionByAreaRef = useRef({})
   const [panel, setPanel] = useState('points')
@@ -65,8 +69,14 @@ export default function Workspace({ room, onChangeRoom }) {
   useEffect(() => () => {
     maskRequestRef.current?.controller.abort()
     Object.values(textureAdjustmentTimersRef.current).forEach((timer) => window.clearTimeout(timer))
+    window.clearTimeout(bulkTextureTimerRef.current)
+    bulkTextureVersionRef.current += 1
     maskObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
   }, [])
+
+  useEffect(() => {
+    textureAdjustmentsByAreaRef.current = textureAdjustmentsByArea
+  }, [textureAdjustmentsByArea])
 
   useEffect(() => {
     const viewport = workspaceViewportRef.current
@@ -357,7 +367,7 @@ export default function Workspace({ room, onChangeRoom }) {
       (pointsByArea[area.id] || []).length !== 4 || !confirmedPointsByArea[area.id]
     ))
     if (incompleteAreas.length) {
-      toast.warning(`Complete Perspective Transform for ${incompleteAreas.map((area) => area.name).join(', ')} first (4 points and Done).`)
+      toast.warning('Complete Perspective Transform for all areas first (4 points and Done).');
       return
     }
     const unreadyAreas = selectedAreas.filter((area) => maskStates[area.id]?.status !== 'success')
@@ -779,6 +789,64 @@ export default function Workspace({ room, onChangeRoom }) {
     if (product) applyProduct(product, area.id, nextAdjustment)
   }
 
+  const scheduleBulkTextureRender = (areaIds) => {
+    const version = ++bulkTextureVersionRef.current
+    window.clearTimeout(bulkTextureTimerRef.current)
+    areaIds.forEach((areaId) => {
+      window.clearTimeout(textureAdjustmentTimersRef.current[areaId])
+      delete textureAdjustmentTimersRef.current[areaId]
+    })
+    setIsBulkApplying(true)
+    bulkTextureTimerRef.current = window.setTimeout(() => {
+      bulkTextureQueueRef.current = bulkTextureQueueRef.current.catch(() => {}).then(async () => {
+        if (version !== bulkTextureVersionRef.current) return
+        const failedAreas = []
+        for (const areaId of areaIds) {
+          if (version !== bulkTextureVersionRef.current) break
+          const product = selectedProductsByArea[areaId]
+          if (!product) continue
+          const succeeded = await applyProduct(
+            product,
+            areaId,
+            textureAdjustmentsByAreaRef.current[areaId] || DEFAULT_TEXTURE_ADJUSTMENT,
+          )
+          if (!succeeded) failedAreas.push(areas.find((area) => area.id === areaId)?.name || 'an area')
+        }
+        if (version !== bulkTextureVersionRef.current) return
+        setIsBulkApplying(false)
+        if (failedAreas.length) toast.error(`Could not update texture for ${failedAreas.join(', ')}.`)
+      }).catch((error) => {
+        if (version !== bulkTextureVersionRef.current) return
+        setIsBulkApplying(false)
+        toast.error(error.message || 'Could not update the selected textures.')
+      })
+    }, 150)
+  }
+
+  const updateBulkTextureAdjustment = (key, value) => {
+    if (!selectedAreaIds.length) return
+    const areaIds = [...selectedAreaIds]
+    setTextureAdjustmentsByArea((current) => {
+      const next = { ...current }
+      areaIds.forEach((areaId) => {
+        next[areaId] = { ...(current[areaId] || DEFAULT_TEXTURE_ADJUSTMENT), [key]: value }
+      })
+      return next
+    })
+    scheduleBulkTextureRender(areaIds)
+  }
+
+  const resetBulkTextureAdjustment = () => {
+    if (!selectedAreaIds.length) return
+    const areaIds = [...selectedAreaIds]
+    setTextureAdjustmentsByArea((current) => {
+      const next = { ...current }
+      areaIds.forEach((areaId) => { next[areaId] = { ...DEFAULT_TEXTURE_ADJUSTMENT } })
+      return next
+    })
+    scheduleBulkTextureRender(areaIds)
+  }
+
   const updateGroutSetting = (key, value) => {
     if (!activeAreaId) return
     const currentSetting = groutSettingsByArea[activeAreaId] || DEFAULT_GROUT_SETTING
@@ -970,6 +1038,8 @@ export default function Workspace({ room, onChangeRoom }) {
               onConfirmPoints={confirmAreaPoints} onResetPoints={resetPoints}
               onTextureAdjustmentChange={updateTextureAdjustment}
               onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea}
+              onBulkTextureAdjustmentChange={updateBulkTextureAdjustment}
+              onResetBulkTextureAdjustment={resetBulkTextureAdjustment}
               pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName}
               draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea}
               onCancelAdd={cancelAddingArea} onSaveArea={saveArea}

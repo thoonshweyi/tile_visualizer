@@ -50,6 +50,8 @@ export default function PointsPanel({
   onResetPoints,
   onTextureAdjustmentChange,
   onResetTextureAdjustment,
+  onBulkTextureAdjustmentChange,
+  onResetBulkTextureAdjustment,
   isAddingArea,
   pendingArea,
   draftName,
@@ -66,6 +68,7 @@ export default function PointsPanel({
   const [editType, setEditType] = useState(SURFACE_TYPES[0].value)
   const [draggedAreaId, setDraggedAreaId] = useState(null)
   const [dropTarget, setDropTarget] = useState(null)
+  const [bulkTextureOpen, setBulkTextureOpen] = useState(false)
   const visibleAreas = filter === 'All' ? areas : areas.filter((area) => area.type === filter)
   const areaLimitReached = areas.length >= MAX_SURFACE_AREAS
   const duplicateName = Boolean(draftName.trim()) && areas.some((area) => normalizeAreaName(area.name) === normalizeAreaName(draftName))
@@ -76,8 +79,14 @@ export default function PointsPanel({
   const editingArea = areas.find((area) => area.id === pointsEditorAreaId && area.id === activeAreaId)
   const editingPointCount = editingArea ? (pointsByArea[editingArea.id] || []).length : 0
   const textureAdjustmentAreaId = multiSelectMode ? selectedAreaIds.at(-1) : activeAreaId
+  const bulkAdjustment = textureAdjustmentsByArea[selectedAreaIds.at(-1)] || DEFAULT_TEXTURE_ADJUSTMENT
+  const bulkDisplayValue = (key, format) => selectedAreaIds.some((id) => (
+    (textureAdjustmentsByArea[id] || DEFAULT_TEXTURE_ADJUSTMENT)[key] !== bulkAdjustment[key]
+  )) ? 'Mixed' : format(bulkAdjustment[key])
+  const selectedProductCount = selectedAreaIds.filter((id) => Boolean(selectedProductsByArea[id])).length
 
   const toggleSelectedArea = (areaId) => {
+    setBulkTextureOpen(false)
     setSelectedAreaIds((current) => current.includes(areaId)
       ? current.filter((id) => id !== areaId)
       : [...current, areaId])
@@ -290,7 +299,8 @@ export default function PointsPanel({
           <div className="ml-auto flex items-center gap-1" aria-label="Bulk area actions">
             <button type="button" onClick={onDeleteSelectedAreas} disabled={!multiSelectMode || selectedAreaIds.length === 0} aria-label={`Delete ${selectedAreaIds.length} selected areas`} title="Delete selected areas" className="grid size-7 place-items-center rounded-md text-[#b44b46] transition hover:bg-[#fff0ef] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="trash" size={15} /></button>
             <button type="button" onClick={onOpenProductsForSelectedAreas} disabled={!multiSelectMode || selectedAreaIds.length === 0} aria-label="Select product for selected areas" title="Select product for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] transition hover:bg-[#f4f4f4] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="products" size={15} /></button>
-            <button type="button" onClick={onToggleMultiSelectMode} aria-label="Select mode" aria-pressed={multiSelectMode} title={multiSelectMode ? 'Exit select mode' : 'Enter select mode'} className={`grid size-7 place-items-center rounded-md border transition ${multiSelectMode ? 'border-[#242424] bg-[#242424] text-white hover:bg-black' : 'border-[#bcbcbc] bg-white text-[#242424] hover:bg-[#f5f5f5]'}`}><Icon name={multiSelectMode ? 'checkFilled' : 'check'} size={15} /></button>
+            <button type="button" onClick={() => setBulkTextureOpen(true)} disabled={!multiSelectMode || selectedAreaIds.length === 0} aria-label="Adjust texture for selected areas" title="Adjust texture for selected areas" className="grid size-7 place-items-center rounded-md text-[#555] transition hover:bg-[#f4f4f4] hover:text-[#ef4444] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="adjust" size={15} /></button>
+            <button type="button" onClick={() => { setBulkTextureOpen(false); onToggleMultiSelectMode() }} aria-label="Select mode" aria-pressed={multiSelectMode} title={multiSelectMode ? 'Exit select mode' : 'Enter select mode'} className={`grid size-7 place-items-center rounded-md border transition ${multiSelectMode ? 'border-[#242424] bg-[#242424] text-white hover:bg-black' : 'border-[#bcbcbc] bg-white text-[#242424] hover:bg-[#f5f5f5]'}`}><Icon name={multiSelectMode ? 'checkFilled' : 'check'} size={15} /></button>
           </div>
         </div>
       </div>
@@ -313,6 +323,29 @@ export default function PointsPanel({
           <div className="grid grid-cols-2 gap-2 border-t border-[#e8e8e8] bg-white p-3">
             <button type="button" onClick={onCancelPointEditing} className="h-9 rounded-lg border border-[#d8d8d8] bg-white text-[10px] font-semibold text-[#555] hover:bg-[#f7f7f7]">Close</button>
             <button type="button" disabled={editingPointCount !== 4} onClick={() => onConfirmPoints(editingArea.id)} className="h-9 rounded-lg bg-[#ef4444] text-[10px] font-bold text-white hover:bg-[#db3838] disabled:cursor-not-allowed disabled:bg-[#d6d6d6]">Done</button>
+          </div>
+        </div>
+      )}
+      {bulkTextureOpen && multiSelectMode && selectedAreaIds.length > 0 && (
+        <div className="absolute inset-0 z-40 flex flex-col bg-white" role="region" aria-label="Texture adjustment for selected areas">
+          <div className="flex min-h-[72px] items-center justify-between border-b border-[#e8e8e8] px-4">
+            <div><p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#ef4444]">TEXTURE ADJUSTMENT</p><h2 className="mt-1 text-sm font-bold">{selectedAreaIds.length} selected areas</h2></div>
+            <button type="button" onClick={() => setBulkTextureOpen(false)} aria-label="Close texture adjustment" title="Close" className="grid size-7 place-items-center rounded-full text-lg text-[#777] hover:bg-[#f4f4f4]">×</button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <p className="mb-4 text-[9px] leading-4 text-[#777]">Move a slider to set the same value for every selected area.</p>
+            <div className="space-y-5 rounded-xl border border-[#ecd8d6] bg-[#fffaf9] p-4">
+              <TextureSlider label="Scale" value={bulkAdjustment.scale} displayValue={bulkDisplayValue('scale', (value) => `${Math.round(value * 100)}%`)} min={0.1} max={2} step={0.05} onChange={(value) => onBulkTextureAdjustmentChange('scale', value)} />
+              <TextureSlider label="Rotate" value={bulkAdjustment.rotation} displayValue={bulkDisplayValue('rotation', (value) => `${value}°`)} min={-180} max={180} step={1} onChange={(value) => onBulkTextureAdjustmentChange('rotation', value)} />
+              <TextureSlider label="Move X" value={bulkAdjustment.offsetX} displayValue={bulkDisplayValue('offsetX', (value) => `${value}%`)} min={-100} max={100} step={1} onChange={(value) => onBulkTextureAdjustmentChange('offsetX', value)} />
+              <TextureSlider label="Move Y" value={bulkAdjustment.offsetY} displayValue={bulkDisplayValue('offsetY', (value) => `${value}%`)} min={-100} max={100} step={1} onChange={(value) => onBulkTextureAdjustmentChange('offsetY', value)} />
+              <TextureSlider label="Lighting blend" value={bulkAdjustment.lighting ?? 1} displayValue={bulkDisplayValue('lighting', (value) => `${Math.round(value * 100)}%`)} min={0} max={2} step={0.05} onChange={(value) => onBulkTextureAdjustmentChange('lighting', value)} />
+            </div>
+            {selectedProductCount < selectedAreaIds.length && <p className="mt-4 text-[9px] leading-4 text-[#888]">Areas without a product will use these settings when a product is selected.</p>}
+          </div>
+          <div className="flex items-center justify-between gap-2 border-t border-[#e8e8e8] bg-white p-3">
+            <button type="button" onClick={onResetBulkTextureAdjustment} className="flex h-9 items-center gap-1.5 rounded-lg px-2 text-[9px] font-semibold text-[#777] hover:bg-[#f7f7f7]"><Icon name="reset" size={14} /> Reset all</button>
+            <button type="button" onClick={() => setBulkTextureOpen(false)} className="h-9 min-w-20 rounded-lg bg-[#ef4444] px-4 text-[10px] font-bold text-white hover:bg-[#db3838]">Done</button>
           </div>
         </div>
       )}
