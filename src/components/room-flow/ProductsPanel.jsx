@@ -64,7 +64,7 @@ function ProductLoadingCards() {
   )
 }
 
-function ProductsPanel({ selectedProduct, applyingProduct, onSelectProduct, isApplying, activeArea, applyError }) {
+function ProductsPanel({ selectedProduct, applyingProduct, onSelectProduct, isApplying, activeArea, targetAreaCount, applyError }) {
   const dispatch = useDispatch()
   const {
     products,
@@ -126,7 +126,7 @@ function ProductsPanel({ selectedProduct, applyingProduct, onSelectProduct, isAp
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="mt-1 text-sm font-bold">Choose a product</h2>
-            <p className="mt-1 text-[8px] text-[#888]">Applying to {activeArea?.name}</p>
+            <p className="mt-1 text-[8px] text-[#888]">Applying to {targetAreaCount ? `${targetAreaCount} selected areas` : activeArea?.name}</p>
           </div>
           {pagination?.total != null && <span className="mt-1 rounded-full bg-[#f3f3f3] px-2 py-1 text-[8px] font-semibold text-[#666]">{pagination.total} products</span>}
         </div>

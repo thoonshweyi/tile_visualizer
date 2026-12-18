@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { ToastContainer, toast } from 'react-toastify'
+import 'react-toastify/dist/ReactToastify.css'
 
 import ActivityButton from './ActivityButton'
 import Brand from './Brand'
@@ -30,6 +32,8 @@ export default function Workspace({ room, onChangeRoom }) {
   const [areas, setAreas] = useState([])
   const [activeAreaId, setActiveAreaId] = useState(null)
   const [selectedAreaIds, setSelectedAreaIds] = useState([])
+  const [bulkProductAreaIds, setBulkProductAreaIds] = useState(null)
+  const [isBulkApplying, setIsBulkApplying] = useState(false)
   const [multiSelectMode, setMultiSelectMode] = useState(false)
   const [maskStates, setMaskStates] = useState({})
   const [pointsByArea, setPointsByArea] = useState({})
@@ -266,6 +270,7 @@ export default function Workspace({ room, onChangeRoom }) {
   const selectArea = (area) => {
     clearWorkingCanvas()
     pointEditingSnapshotRef.current = null
+    setBulkProductAreaIds(null)
     setPointMode(false)
     setPointsEditorAreaId(null)
     setPanel('points')
@@ -276,6 +281,7 @@ export default function Workspace({ room, onChangeRoom }) {
   const clearAreaSelection = () => {
     clearWorkingCanvas()
     pointEditingSnapshotRef.current = null
+    setBulkProductAreaIds(null)
     setSelectedAreaIds([])
     setActiveAreaId(null)
     setPointMode(false)
@@ -337,7 +343,31 @@ export default function Workspace({ room, onChangeRoom }) {
     window.clearTimeout(textureAdjustmentTimersRef.current[area.id])
     delete textureAdjustmentTimersRef.current[area.id]
     clearWorkingCanvas()
+    setBulkProductAreaIds(null)
     setActiveAreaId(area.id)
+    setPointMode(false)
+    setPointsEditorAreaId(null)
+    setPanel('products')
+  }
+
+  const openProductsForSelectedAreas = () => {
+    if (!multiSelectMode || selectedAreaIds.length === 0) return
+    const selectedAreas = selectedAreaIds.map((id) => areas.find((area) => area.id === id)).filter(Boolean)
+    const incompleteAreas = selectedAreas.filter((area) => (
+      (pointsByArea[area.id] || []).length !== 4 || !confirmedPointsByArea[area.id]
+    ))
+    if (incompleteAreas.length) {
+      toast.warning(`Complete Perspective Transform for ${incompleteAreas.map((area) => area.name).join(', ')} first (4 points and Done).`)
+      return
+    }
+    const unreadyAreas = selectedAreas.filter((area) => maskStates[area.id]?.status !== 'success')
+    if (unreadyAreas.length) {
+      toast.info(`Surface masks are not ready for ${unreadyAreas.map((area) => area.name).join(', ')}.`)
+      return
+    }
+    if (!selectedAreas.length) return
+    setBulkProductAreaIds(selectedAreas.map((area) => area.id))
+    setApplyError('')
     setPointMode(false)
     setPointsEditorAreaId(null)
     setPanel('products')
@@ -536,7 +566,7 @@ export default function Workspace({ room, onChangeRoom }) {
     const maskSource = areaId ? maskStates[areaId]?.maskSource : ''
     if (!areaId || points.length !== 4 || !maskSource) {
       setApplyError('Select an area and add four points before choosing a product.')
-      return
+      return false
     }
 
     const adjustment = adjustmentOverride || textureAdjustmentsByArea[areaId] || DEFAULT_TEXTURE_ADJUSTMENT
@@ -670,7 +700,7 @@ export default function Workspace({ room, onChangeRoom }) {
       const outputContext = canvas.getContext('2d')
       const previewUrl = canvas.toDataURL('image/png')
 
-      if (applyVersionByAreaRef.current[areaId] !== areaVersion) return
+      if (applyVersionByAreaRef.current[areaId] !== areaVersion) return false
 
       setPointsByArea((current) => ({
         ...current,
@@ -686,9 +716,11 @@ export default function Workspace({ room, onChangeRoom }) {
         [areaId]: { productId: product.id, url: previewUrl },
       }))
       outputContext.clearRect(0, 0, canvas.width, canvas.height)
+      return true
     } catch (error) {
       clearWorkingCanvas()
       setApplyError(error.message || 'Product perspective could not be applied.')
+      return false
     } finally {
       tileMat?.delete()
       warpedMat?.delete()
@@ -699,6 +731,29 @@ export default function Workspace({ room, onChangeRoom }) {
         setIsApplying(false)
         setApplyingProduct(null)
       }
+    }
+  }
+
+  const applyChosenProduct = async (product) => {
+    if (!bulkProductAreaIds) {
+      await applyProduct(product)
+      return
+    }
+
+    setIsBulkApplying(true)
+    const failedAreas = []
+    try {
+      for (const areaId of bulkProductAreaIds) {
+        const succeeded = await applyProduct(product, areaId)
+        if (!succeeded) {
+          const area = areas.find((item) => item.id === areaId)
+          failedAreas.push(area?.name || 'an area')
+        }
+      }
+      if (failedAreas.length) toast.error(`Could not apply the product to ${failedAreas.join(', ')}.`)
+      else toast.success(`Product applied to ${bulkProductAreaIds.length} selected areas.`)
+    } finally {
+      setIsBulkApplying(false)
     }
   }
 
@@ -760,7 +815,7 @@ export default function Workspace({ room, onChangeRoom }) {
   }
 
   const downloadRoom = async () => {
-    if (isDownloading || isApplying) return
+    if (isDownloading || isApplying || isBulkApplying) return
     setIsDownloading(true)
     setDownloadError('')
 
@@ -807,7 +862,7 @@ export default function Workspace({ room, onChangeRoom }) {
   }
 
   const hasAppliedPreviews = areas.some((area) => Boolean(appliedPreviewsByArea[area.id]))
-  const canCompare = hasAppliedPreviews && !isApplying && !isAddingArea && !pointsEditorAreaId
+  const canCompare = hasAppliedPreviews && !isApplying && !isBulkApplying && !isAddingArea && !pointsEditorAreaId
 
   const toggleCompare = () => {
     if (compareMode) {
@@ -823,9 +878,13 @@ export default function Workspace({ room, onChangeRoom }) {
   const activeMaskState = activeArea ? maskStates[activeArea.id] : null
   const activePoints = activeAreaId ? pointsByArea[activeAreaId] || [] : []
   const selectedProduct = activeAreaId ? selectedProductsByArea[activeAreaId] || null : null
+  const bulkSelectedProduct = bulkProductAreaIds?.length && bulkProductAreaIds.every((id) => (
+    selectedProductsByArea[id]?.id === selectedProductsByArea[bulkProductAreaIds[0]]?.id
+  )) ? selectedProductsByArea[bulkProductAreaIds[0]] : null
+  const productForPanel = bulkProductAreaIds ? bulkSelectedProduct : selectedProduct
   const canUseProducts = Boolean(activeArea && activeMaskState?.status === 'success' && activePoints.length === 4 && confirmedPointsByArea[activeAreaId])
   const productActivityLabel = canUseProducts ? 'Products' : activePoints.length === 4 ? 'Confirm points first' : 'Add 4 points first'
-  const canOpenGrout = Boolean(activeArea && selectedProduct && activePoints.length === 4 && !isApplying)
+  const canOpenGrout = Boolean(activeArea && selectedProduct && activePoints.length === 4 && !isApplying && !isBulkApplying)
   const activeGroutSetting = activeAreaId ? groutSettingsByArea[activeAreaId] || DEFAULT_GROUT_SETTING : DEFAULT_GROUT_SETTING
 
   const openGroutSettings = () => {
@@ -891,11 +950,39 @@ export default function Workspace({ room, onChangeRoom }) {
 
   return (
     <div className="grid h-screen grid-rows-[72px_minmax(0,1fr)] overflow-hidden border-t-[5px] border-[#333] bg-[#f1f3f4] font-sans text-[#242424]">
-      <header className="grid grid-cols-[auto_1fr_auto] items-center border-b border-[#ddd] bg-white px-5 max-md:px-3"><Brand /><nav className="flex items-center justify-center gap-1 max-md:hidden"><div className="mr-2 flex items-center gap-1" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomOut" size={17} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-12 rounded-lg px-1 py-2 text-center text-[11px] text-[#333] hover:bg-[#f4f4f4]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomIn" size={17} /></button></div><button type="button" onClick={toggleCompare} disabled={!compareMode && !canCompare} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] transition disabled:cursor-not-allowed disabled:opacity-35 ${compareMode ? 'bg-[#242424] text-white' : 'text-[#444] hover:bg-[#f4f4f4]'}`}><Icon name="compare" size={17} /> {compareMode ? 'Close compare' : 'Compare'}</button><button type="button" onClick={downloadRoom} disabled={isDownloading || isApplying} className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4] disabled:cursor-wait disabled:opacity-45"><Icon name="download" size={17} /> {isDownloading ? 'Preparing…' : 'Download'}</button><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4]"><Icon name="share" size={17} /> Share</button><button onClick={changeRoom} className="ml-2 flex items-center gap-2 rounded-full border border-[#ef4444] px-4 py-2 text-[11px] font-semibold text-[#ef4444]"><Icon name="plus" size={16} /> New room</button></nav><button className="justify-self-end rounded-full bg-[#f1f1f1] px-4 py-2 text-[10px] text-[#666]">Exit</button></header>
+      <header className="grid grid-cols-[auto_1fr_auto] items-center border-b border-[#ddd] bg-white px-5 max-md:px-3"><Brand /><nav className="flex items-center justify-center gap-1 max-md:hidden"><div className="mr-2 flex items-center gap-1" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomOut" size={17} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-12 rounded-lg px-1 py-2 text-center text-[11px] text-[#333] hover:bg-[#f4f4f4]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-8 place-items-center rounded-lg text-[#555] hover:bg-[#f4f4f4] disabled:opacity-35"><Icon name="zoomIn" size={17} /></button></div><button type="button" onClick={toggleCompare} disabled={!compareMode && !canCompare} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] transition disabled:cursor-not-allowed disabled:opacity-35 ${compareMode ? 'bg-[#242424] text-white' : 'text-[#444] hover:bg-[#f4f4f4]'}`}><Icon name="compare" size={17} /> {compareMode ? 'Close compare' : 'Compare'}</button><button type="button" onClick={downloadRoom} disabled={isDownloading || isApplying || isBulkApplying} className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4] disabled:cursor-wait disabled:opacity-45"><Icon name="download" size={17} /> {isDownloading ? 'Preparing…' : 'Download'}</button><button className="flex items-center gap-2 rounded-lg px-3 py-2 text-[11px] text-[#444] hover:bg-[#f4f4f4]"><Icon name="share" size={17} /> Share</button><button onClick={changeRoom} className="ml-2 flex items-center gap-2 rounded-full border border-[#ef4444] px-4 py-2 text-[11px] font-semibold text-[#ef4444]"><Icon name="plus" size={16} /> New room</button></nav><button className="justify-self-end rounded-full bg-[#f1f1f1] px-4 py-2 text-[10px] text-[#666]">Exit</button></header>
 
       <main className="grid min-h-0 grid-cols-[58px_310px_minmax(0,1fr)] max-lg:grid-cols-[58px_260px_minmax(0,1fr)] max-md:grid-cols-[52px_minmax(0,1fr)]">
-        <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="points" label="Surface points" onClick={() => setPanel('points')} /><ActivityButton active={panel === 'products'} icon="products" label={productActivityLabel} disabled={!canUseProducts} onClick={() => { setPointMode(false); setPointsEditorAreaId(null); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
-        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">{panel === 'points' ? <PointsPanel areas={areas} activeAreaId={activeAreaId} selectedAreaIds={selectedAreaIds} setSelectedAreaIds={setSelectedAreaIds} multiSelectMode={multiSelectMode} onToggleMultiSelectMode={toggleMultiSelectMode} pointsByArea={pointsByArea} confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea} textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea} onDeleteArea={deleteArea} onDeleteSelectedAreas={deleteSelectedAreas} onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea} maskStates={maskStates} pointsEditorAreaId={pointsEditorAreaId} onOpenPerspective={openPerspectiveTransform} onCancelPointEditing={cancelPointEditing} onConfirmPoints={confirmAreaPoints} onResetPoints={resetPoints} onTextureAdjustmentChange={updateTextureAdjustment} onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea} pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName} draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea} onCancelAdd={cancelAddingArea} onSaveArea={saveArea} /> : <ProductsPanel selectedProduct={selectedProduct} applyingProduct={applyingProduct} onSelectProduct={applyProduct} isApplying={isApplying} activeArea={activeArea} applyError={applyError} />}</div>
+        <aside className="z-20 flex min-h-0 flex-col items-center bg-[#242424]"><ActivityButton active={panel === 'points'} icon="surfaceRoom" label="Surface setup" disabled={isBulkApplying} onClick={() => { setBulkProductAreaIds(null); setPanel('points') }} /><ActivityButton active={panel === 'products'} icon="products" label={productActivityLabel} disabled={!canUseProducts || isBulkApplying} onClick={() => { setBulkProductAreaIds(null); setPointMode(false); setPointsEditorAreaId(null); setPanel('products') }} /><div className="mt-auto w-full border-t border-white/10"><ActivityButton icon="adjust" label="Settings" /></div></aside>
+        <div className="min-h-0 max-md:absolute max-md:bottom-0 max-md:left-[52px] max-md:top-[72px] max-md:z-10 max-md:w-[280px] max-md:shadow-xl">
+          {panel === 'points' ? (
+            <PointsPanel
+              areas={areas} activeAreaId={activeAreaId} selectedAreaIds={selectedAreaIds}
+              setSelectedAreaIds={setSelectedAreaIds} multiSelectMode={multiSelectMode}
+              onToggleMultiSelectMode={toggleMultiSelectMode} pointsByArea={pointsByArea}
+              confirmedPointsByArea={confirmedPointsByArea} selectedProductsByArea={selectedProductsByArea}
+              textureAdjustmentsByArea={textureAdjustmentsByArea} onSelectArea={selectArea}
+              onDeleteArea={deleteArea} onDeleteSelectedAreas={deleteSelectedAreas}
+              onOpenProductsForSelectedAreas={openProductsForSelectedAreas}
+              onUpdateArea={updateArea} onReorderArea={reorderArea} onOpenProducts={openProductsForArea}
+              maskStates={maskStates} pointsEditorAreaId={pointsEditorAreaId}
+              onOpenPerspective={openPerspectiveTransform} onCancelPointEditing={cancelPointEditing}
+              onConfirmPoints={confirmAreaPoints} onResetPoints={resetPoints}
+              onTextureAdjustmentChange={updateTextureAdjustment}
+              onResetTextureAdjustment={resetTextureAdjustment} isAddingArea={isAddingArea}
+              pendingArea={pendingArea} draftName={draftName} setDraftName={setDraftName}
+              draftType={draftType} setDraftType={setDraftType} onStartAdd={startAddingArea}
+              onCancelAdd={cancelAddingArea} onSaveArea={saveArea}
+            />
+          ) : (
+            <ProductsPanel
+              selectedProduct={productForPanel} applyingProduct={applyingProduct}
+              onSelectProduct={applyChosenProduct} isApplying={isApplying || isBulkApplying}
+              activeArea={activeArea} targetAreaCount={bulkProductAreaIds?.length || 0}
+              applyError={applyError}
+            />
+          )}
+        </div>
         <section className="relative grid min-h-0 min-w-0 grid-rows-[40px_minmax(0,1fr)_58px] bg-[#f3f4f5] bg-[radial-gradient(#d0d0d0_0.7px,transparent_0.7px)] bg-[length:7px_7px]">
           {downloadError && <div className="absolute right-5 top-12 z-50 max-w-xs rounded-lg bg-[#242424] px-4 py-2 text-[9px] font-semibold text-white shadow-lg" role="alert">{downloadError}</div>}
           <div className="flex items-center justify-between px-5 text-[9px] text-[#888]"><span>Workspace / <strong className="text-[#333]">{room.name}</strong></span><div className="flex items-center gap-2"><div className="hidden items-center gap-1 max-md:flex" role="group" aria-label="Workspace zoom"><button type="button" onClick={() => changeZoom(-1)} disabled={currentZoomPercent <= 10} aria-label="Zoom out" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomOut" size={15} /></button><button type="button" onClick={fitRoomToWorkspace} title="Fit image to workspace" className="min-w-10 rounded bg-white px-1 py-1.5 text-center text-[#333]">{Math.round(currentZoomPercent)}%</button><button type="button" onClick={() => changeZoom(1)} disabled={currentZoomPercent >= 300} aria-label="Zoom in" className="grid size-7 place-items-center rounded bg-white disabled:opacity-35"><Icon name="zoomIn" size={15} /></button></div><span className="rounded-full bg-white px-3 py-1 shadow-sm max-md:hidden">{panel === 'points' ? 'Surface areas' : 'Products'}</span></div></div>
@@ -989,13 +1076,13 @@ export default function Workspace({ room, onChangeRoom }) {
                   style={{ left: `${pendingArea.x}%`, top: `${pendingArea.y}%` }}
                   className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2"
                 >
-                  <span className="relative flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-white bg-[#ef4444] px-3 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] ring-4 ring-[#ef4444]/20"><Icon name="points" size={12} /> {draftName.trim() || `Area ${String(areas.length + 1).padStart(2, '0')}`}</span>
+                  <span className="relative flex items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-white bg-[#ef4444] px-3 py-1.5 text-[8px] font-bold text-white shadow-[0_4px_14px_rgba(0,0,0,.28)] ring-4 ring-[#ef4444]/20"><Icon name="areaAdd" size={12} /> {draftName.trim() || `Area ${String(areas.length + 1).padStart(2, '0')}`}</span>
                 </span>
               )}
             </div>
           </div>
           <div className="grid grid-cols-[minmax(170px,240px)_minmax(0,1fr)] border-t border-[#ddd] bg-white">
-            <div className="flex min-w-0 items-center gap-3 border-r border-[#ddd] px-4"><span className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-[#f2f2f2] text-[#333]"><Icon name={panel === 'points' ? 'layers' : 'products'} size={17} /><i className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-[#ef4444] text-[8px] not-italic text-white">{panel === 'points' ? areas.length : selectedProduct ? 1 : 0}</i></span><span className="min-w-0"><small className="block text-[8px] text-[#888]">{panel === 'points' ? 'Selected surface' : 'Selected product'}</small><strong className="mt-0.5 block truncate text-[10px]">{panel === 'points' ? (activeArea ? `${activeArea.name} · ${activeArea.type}` : 'No area selected') : (selectedProduct?.name || 'Choose a product')}</strong></span></div>
+            <div className="flex min-w-0 items-center gap-3 border-r border-[#ddd] px-4"><span className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-[#f2f2f2] text-[#333]"><Icon name={panel === 'points' ? 'layers' : 'products'} size={17} /><i className="absolute -right-1 -top-1 grid size-4 place-items-center rounded-full bg-[#ef4444] text-[8px] not-italic text-white">{panel === 'points' ? areas.length : productForPanel ? 1 : 0}</i></span><span className="min-w-0"><small className="block text-[8px] text-[#888]">{panel === 'points' ? 'Selected surface' : 'Selected product'}</small><strong className="mt-0.5 block truncate text-[10px]">{panel === 'points' ? (activeArea ? `${activeArea.name} · ${activeArea.type}` : 'No area selected') : (productForPanel?.name || 'Choose a product')}</strong></span></div>
             <div className="flex items-center justify-end gap-1 overflow-x-auto px-4 text-[10px]">
               <button className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[#333] hover:bg-[#f5f5f5]"><Icon name="reset" size={17} /> Reset</button>
               <button type="button" onClick={openGroutSettings} disabled={!canOpenGrout} className="flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-[#333] hover:bg-[#f5f5f5] disabled:cursor-not-allowed disabled:opacity-35"><Icon name="grout" size={17} /> Grout</button>
@@ -1015,6 +1102,7 @@ export default function Workspace({ room, onChangeRoom }) {
           onClose={() => setGroutModalOpen(false)}
         />
       )}
+      <ToastContainer position="top-right" autoClose={4500} newestOnTop theme="light" />
     </div>
   )
 }
